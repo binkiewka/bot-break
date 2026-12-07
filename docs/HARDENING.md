@@ -34,9 +34,10 @@ The browser runner starts an isolated loopback server on a random port and close
 - Per-connection token buckets: 120 messages/s with 240 burst; 128 KiB/s with 256 KiB burst; general actions 20/s with 40 burst; tags 10/s with 15 burst; voice signalling 60/s with 120 burst. Scoring cooldowns remain separate.
 - Replaceable snapshots/cursors are dropped above 128 KiB queued output; connections above 1 MiB queued output are terminated. Invalid/cooldown/jammed shot receipts are private to their sender.
 - A server heartbeat runs every 15 seconds and evicts connections missing the next pong. Browser open/no-pong deadlines are 8 seconds (checked on the 2-second ping cadence); reconnect does not wait for a dead close handshake. Backoff is jittered and capped at 15 seconds.
-- Unjoined sockets have a 10-second join deadline. Overall live sockets and stored rooms are capped at 512. HTTP limiter keys and inactive room/cursor/ticket records are periodically swept.
+- Unjoined sockets have a 10-second join deadline. Overall live rooms, live WebSockets, per-IP WebSockets, per-IP room creation/summary/upgrade rates, and idle/empty room TTLs are bounded and env-configurable (defaults: 64 rooms, 256 WebSockets, 16 WebSockets/IP, 10 room creates/min/IP, 60 summary lookups/min/IP, 15 min idle room TTL in warm-up/results, 5 min empty room TTL). Active playing matches are never evicted on idle timeout; idle display tabs receive `ROOM_IDLE_EXPIRED` (close code `4000`) and stop auto-reconnecting.
+- Client IP resolution is consistent across HTTP and WebSocket upgrades using `TRUST_PROXY_HOPS` (default `1`) and optional `TRUST_CF_CONNECTING_IP` (default `false`, only for Cloudflare-locked origins). HTTP limiter keys and inactive room/cursor/ticket records are periodically swept.
 
-These are bounded safeguards, not a certified 512-room capacity rating. The service remains single-process and in-memory: a restart loses active rooms. Keep the runtime behind the intended trusted reverse proxy; application bounds do not replace edge admission controls.
+These are bounded safeguards, not a certified capacity rating. The service remains single-process and in-memory: a restart loses active rooms. Keep the runtime behind the intended trusted reverse proxy; application bounds do not replace edge admission controls.
 
 ## Delivery and rollback
 

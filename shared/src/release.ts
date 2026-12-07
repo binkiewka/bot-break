@@ -1,5 +1,5 @@
 /** Bump once per published asset set. CSS/favicon literals are checked by cache-version tests. */
-export const APP_VERSION = '0.1.2';
+export const APP_VERSION = '0.1.3';
 export const ASSET_CACHE_VERSION = '20261207-popup-1';
 
 export function assetUrl(path: string): string {

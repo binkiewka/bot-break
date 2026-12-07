@@ -178,6 +178,13 @@ export class DisplayView {
   private pairApproveBtn!: HTMLButtonElement;
   private pairDeclineBtn!: HTMLButtonElement;
 
+  private sessionStatusEl!: HTMLElement;
+  private sessionTitleEl!: HTMLElement;
+  private sessionBodyEl!: HTMLElement;
+  private sessionRetryBtn!: HTMLButtonElement;
+  private wsListenersBound = false;
+  private autoMouseOnConnect = false;
+
   private rafId: number | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private readonly boundResize = () => this.resizeCanvas();
@@ -220,31 +227,53 @@ export class DisplayView {
 
     const params = new URLSearchParams(window.location.search);
     const existingCode = params.get('room');
-    const autoMouse = params.get('mouse') === '1';
+    this.autoMouseOnConnect = params.get('mouse') === '1';
     this.pairModeTicket = params.get('pair') === '1';
+
+    this.startLoop();
 
     if (existingCode) {
       this.roomCode = existingCode.toUpperCase();
       this.hostToken = sessionStorage.getItem(`bb_host_${this.roomCode}`) ?? '';
-    } else {
-      await this.createRoom();
+      await this.connectCurrentRoom();
+      return;
     }
 
+    await this.createAndConnectRoom();
+  }
+
+  private async createAndConnectRoom(): Promise<void> {
+    this.sessionRetryBtn.disabled = true;
+    const result = await this.createRoom();
+    this.sessionRetryBtn.disabled = false;
+    if (!result.ok) {
+      this.showSessionOverlay(result.code);
+      return;
+    }
+    this.hideSessionOverlay();
+    await this.connectCurrentRoom();
+  }
+
+  private async connectCurrentRoom(): Promise<void> {
     this.updateRoomBadge();
     await this.renderLobbyQr();
 
-    this.ws.onMessage((msg) => this.handleServerMessage(msg));
-    this.ws.onStatus((connected, rtt) => {
-      this.wsConnected = connected;
-      this.updateDebugHud(connected, rtt);
-    });
+    if (!this.wsListenersBound) {
+      this.wsListenersBound = true;
+      this.ws.onMessage((msg) => this.handleServerMessage(msg));
+      this.ws.onStatus((connected, rtt) => {
+        this.wsConnected = connected;
+        this.updateDebugHud(connected, rtt);
+      });
+    }
+
     this.ws.connect(() => {
       this.ws.send({
         type: 'hello_display',
         roomCode: this.roomCode,
         hostToken: this.hostToken || undefined,
       });
-      if (this.localSeatToken || (autoMouse && !this.localSeatId)) {
+      if (this.localSeatToken || (this.autoMouseOnConnect && !this.localSeatId)) {
         this.joinMouseSeat();
       }
       if (this.pairModeTicket) {
@@ -258,13 +287,23 @@ export class DisplayView {
             : t('voice.remoteScreenLabel')
       );
     });
-
-    this.startLoop();
   }
 
-  private async createRoom(): Promise<void> {
-    const res = await fetch('/api/rooms', { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to create room');
+  private async createRoom(): Promise<
+    | { ok: true }
+    | { ok: false; code: 'SERVER_FULL' | 'RATE_LIMITED' | 'CREATE_FAILED' }
+  > {
+    let res: Response;
+    try {
+      res = await fetch('/api/rooms', { method: 'POST' });
+    } catch {
+      return { ok: false, code: 'CREATE_FAILED' };
+    }
+    if (!res.ok) {
+      if (res.status === 503) return { ok: false, code: 'SERVER_FULL' };
+      if (res.status === 429) return { ok: false, code: 'RATE_LIMITED' };
+      return { ok: false, code: 'CREATE_FAILED' };
+    }
     const data = (await res.json()) as CreateRoomResponse;
     this.roomCode = data.roomCode;
     this.hostToken = data.hostToken;
@@ -273,6 +312,44 @@ export class DisplayView {
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set('room', this.roomCode);
     window.history.replaceState({}, '', nextUrl.toString());
+    return { ok: true };
+  }
+
+  private showSessionOverlay(
+    kind: 'SERVER_FULL' | 'RATE_LIMITED' | 'IDLE_EXPIRED' | 'CREATE_FAILED'
+  ): void {
+    const titleKey =
+      kind === 'SERVER_FULL'
+        ? 'disp.serverFullTitle'
+        : kind === 'RATE_LIMITED'
+          ? 'disp.rateLimitedTitle'
+          : kind === 'IDLE_EXPIRED'
+            ? 'disp.idleExpiredTitle'
+            : 'disp.createFailedTitle';
+    const bodyKey =
+      kind === 'SERVER_FULL'
+        ? 'disp.serverFullBody'
+        : kind === 'RATE_LIMITED'
+          ? 'disp.rateLimitedBody'
+          : kind === 'IDLE_EXPIRED'
+            ? 'disp.idleExpiredBody'
+            : 'disp.createFailedBody';
+    this.sessionTitleEl.textContent = t(titleKey);
+    this.sessionBodyEl.textContent = t(bodyKey);
+    this.sessionRetryBtn.textContent =
+      kind === 'IDLE_EXPIRED' ? t('disp.newRoom') : t('disp.retryRoom');
+    this.sessionStatusEl.hidden = false;
+    this.warmupCardEl.hidden = true;
+    this.pairDrawerEl.hidden = true;
+    this.countdownEl.hidden = true;
+    this.resultsEl.hidden = true;
+    this.paTickerEl.textContent = t('disp.paNotice', { text: t(titleKey) });
+  }
+
+  private hideSessionOverlay(): void {
+    this.sessionStatusEl.hidden = true;
+    this.warmupCardEl.hidden = this.phase !== 'warmup';
+    this.pairDrawerEl.hidden = !this.drawerOpen;
   }
 
   private renderShell(): void {
@@ -326,6 +403,11 @@ export class DisplayView {
             <p>${t('canvas.failed')}</p>
             <button type="button" id="bb-asset-retry">${t('canvas.retry')}</button>
           </div>
+          <section class="session-status" id="bb-session-status" hidden role="alert" aria-live="assertive">
+            <h2 id="bb-session-title">${t('disp.serverFullTitle')}</h2>
+            <p id="bb-session-body">${t('disp.serverFullBody')}</p>
+            <button type="button" id="bb-session-retry" class="btn-primary">${t('disp.retryRoom')}</button>
+          </section>
           <div class="stage-overlay-hud" id="bb-score-hud" aria-live="polite"></div>
           <div class="pa-toast" id="bb-pa-toast" hidden aria-live="polite"></div>
 
@@ -449,6 +531,13 @@ export class DisplayView {
 
     this.stageWrap = this.root.querySelector('#bb-stage-wrap')!;
     this.assetStatusEl = this.root.querySelector('#bb-asset-status')!;
+    this.sessionStatusEl = this.root.querySelector('#bb-session-status')!;
+    this.sessionTitleEl = this.root.querySelector('#bb-session-title')!;
+    this.sessionBodyEl = this.root.querySelector('#bb-session-body')!;
+    this.sessionRetryBtn = this.root.querySelector('#bb-session-retry')!;
+    this.sessionRetryBtn.addEventListener('click', () => {
+      void this.createAndConnectRoom();
+    });
     this.root.querySelector<HTMLButtonElement>('#bb-asset-retry')!.addEventListener('click', (ev) => {
       const button = ev.currentTarget as HTMLButtonElement;
       button.disabled = true;
@@ -1264,6 +1353,16 @@ export class DisplayView {
           sessionStorage.removeItem(`bb_mouse_seat_${this.roomCode}`);
           this.mouseBtn.disabled = this.options.phonesOnly;
           this.mouseBtn.textContent = t('disp.playMouse');
+        }
+        if (msg.code === 'ROOM_IDLE_EXPIRED') {
+          this.ws.dispose();
+          this.localSeatId = null;
+          this.localSeatToken = null;
+          this.roomCode = '';
+          this.hostToken = '';
+          this.phase = 'warmup';
+          this.showSessionOverlay('IDLE_EXPIRED');
+          break;
         }
         const errText = translateServerError(msg.code, msg.message);
         this.paTickerEl.textContent = t('disp.paNotice', { text: errText });

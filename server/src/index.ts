@@ -20,7 +20,15 @@ import {
   type VoicePeer,
 } from '@bot-break/shared';
 import { RoomManager, type RoomRecord, type SeatRecord } from './room-manager.js';
-import { TokenBucket, sendBounded } from './connection-limits.js';
+import {
+  SlidingWindowLimiter,
+  TokenBucket,
+  parseBooleanEnv,
+  parseIntEnv,
+  resolveClientIp,
+  sendBounded,
+  type ClientIpOptions,
+} from './connection-limits.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST_DIR = path.resolve(__dirname, '../../web/dist');
@@ -65,11 +73,35 @@ export interface ClientMeta {
   voicePeerId?: string;
 }
 
+export interface BotBreakLimitsConfig {
+  readonly maxRooms: number;
+  readonly maxWsClients: number;
+  readonly maxWsPerIp: number;
+  readonly maxRoomCreatesPerMin: number;
+  readonly maxSummaryRequestsPerMin: number;
+  readonly maxWsUpgradesPerMin: number;
+  readonly idleRoomTtlMs: number;
+  readonly emptyRoomTtlMs: number;
+  readonly trustProxyHops: number;
+  readonly trustCfConnectingIp: boolean;
+}
+
 export interface BotBreakServerOptions {
   port?: number;
   host?: string;
   serveStatic?: boolean;
   heartbeatIntervalMs?: number;
+  cleanupIntervalMs?: number;
+  maxRooms?: number;
+  maxWsClients?: number;
+  maxWsPerIp?: number;
+  maxRoomCreatesPerMin?: number;
+  maxSummaryRequestsPerMin?: number;
+  maxWsUpgradesPerMin?: number;
+  idleRoomTtlMs?: number;
+  emptyRoomTtlMs?: number;
+  trustProxyHops?: number;
+  trustCfConnectingIp?: boolean;
 }
 
 export interface BotBreakApp {
@@ -77,16 +109,65 @@ export interface BotBreakApp {
   server: http.Server;
   wss: WebSocketServer;
   roomManager: RoomManager;
+  limits: BotBreakLimitsConfig;
   closeAll: () => Promise<void>;
 }
 
+function resolveLimitsConfig(options: BotBreakServerOptions): BotBreakLimitsConfig {
+  const maxRooms = options.maxRooms ?? parseIntEnv('MAX_ROOMS', 64, 1, 2048);
+  const maxWsClients = options.maxWsClients ?? parseIntEnv('MAX_WS_CLIENTS', 256, 1, 4096);
+  const maxWsPerIp = options.maxWsPerIp ?? parseIntEnv('MAX_WS_PER_IP', 16, 1, 256);
+  const maxRoomCreatesPerMin =
+    options.maxRoomCreatesPerMin ?? parseIntEnv('MAX_ROOM_CREATES_PER_MIN', 10, 1, 600);
+  const maxSummaryRequestsPerMin =
+    options.maxSummaryRequestsPerMin ?? parseIntEnv('MAX_SUMMARY_REQUESTS_PER_MIN', 60, 1, 1200);
+  const maxWsUpgradesPerMin =
+    options.maxWsUpgradesPerMin ??
+    parseIntEnv('MAX_WS_UPGRADES_PER_MIN', Math.max(60, maxWsPerIp * 6), 1, 2400);
+  const idleRoomTtlMs =
+    options.idleRoomTtlMs ?? parseIntEnv('IDLE_ROOM_TTL_MS', 15 * 60 * 1000, 1000, 24 * 60 * 60 * 1000);
+  const emptyRoomTtlMs =
+    options.emptyRoomTtlMs ?? parseIntEnv('EMPTY_ROOM_TTL_MS', 5 * 60 * 1000, 1000, 24 * 60 * 60 * 1000);
+  const trustProxyHops = options.trustProxyHops ?? parseIntEnv('TRUST_PROXY_HOPS', 1, 0, 10);
+  const trustCfConnectingIp =
+    options.trustCfConnectingIp ?? parseBooleanEnv('TRUST_CF_CONNECTING_IP', false);
+
+  return {
+    maxRooms,
+    maxWsClients,
+    maxWsPerIp,
+    maxRoomCreatesPerMin,
+    maxSummaryRequestsPerMin,
+    maxWsUpgradesPerMin,
+    idleRoomTtlMs,
+    emptyRoomTtlMs,
+    trustProxyHops,
+    trustCfConnectingIp,
+  };
+}
+
 export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreakApp {
+  const limits = resolveLimitsConfig(options);
+  const ipOptions: ClientIpOptions = {
+    trustProxyHops: limits.trustProxyHops,
+    trustCfConnectingIp: limits.trustCfConnectingIp,
+  };
+
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set('trust proxy', limits.trustProxyHops);
   app.use(express.json({ limit: '8kb' }));
 
-  const roomManager = new RoomManager();
+  const roomManager = new RoomManager({
+    idleRoomTtlMs: limits.idleRoomTtlMs,
+    emptyRoomTtlMs: limits.emptyRoomTtlMs,
+  });
+  const roomCreateLimiter = new SlidingWindowLimiter(60 * 1000, limits.maxRoomCreatesPerMin);
+  const summaryLimiter = new SlidingWindowLimiter(60 * 1000, limits.maxSummaryRequestsPerMin);
+  const wsUpgradeLimiter = new SlidingWindowLimiter(60 * 1000, limits.maxWsUpgradesPerMin);
+  const wsCountByIp = new Map<string, number>();
+  let activeWsCount = 0;
+
   const clientMeta = new WeakMap<WebSocket, ClientMeta>();
   const roomSockets = new Map<string, Set<WebSocket>>();
   const seatSockets = new Map<string, WebSocket>();
@@ -342,17 +423,73 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
     });
   });
 
+  function evictExpiredRooms(nowMs: number = Date.now()): void {
+    const expiredCodes = roomManager.pruneExpiredRooms(nowMs, (code) => {
+      const set = roomSockets.get(code);
+      return Boolean(set && [...set].some((ws) => ws.readyState === WebSocket.OPEN));
+    });
+    for (const code of expiredCodes) {
+      const pendingTimer = pendingCursorTimers.get(code);
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        pendingCursorTimers.delete(code);
+      }
+      lastCursorBroadcastMs.delete(code);
+      const sockets = [...(roomSockets.get(code) ?? [])];
+      for (const ws of sockets) {
+        sendMsg(ws, {
+          type: 'error',
+          code: 'ROOM_IDLE_EXPIRED',
+          message: 'Room closed due to inactivity. Start a new room to play again.',
+        });
+        const meta = clientMeta.get(ws);
+        if (meta) releaseBinding(ws, meta);
+        try {
+          ws.close(4000, 'Room expired due to inactivity');
+        } catch {
+          ws.terminate();
+        }
+      }
+      roomSockets.delete(code);
+      roomVoicePeers.delete(code);
+    }
+  }
+
+  const logEvents = !process.env.VITEST;
+
   app.post('/api/rooms', (req, res) => {
-    const ip = req.ip || 'unknown';
-    if (!roomManager.checkRateLimit(ip)) {
-      res.status(429).json({ error: 'RATE_LIMITED', message: 'Too many requests.' });
+    const ip = resolveClientIp(req, ipOptions);
+    const rate = roomCreateLimiter.take(ip);
+    if (!rate.allowed) {
+      if (logEvents) {
+        console.warn(`[bot-break] /api/rooms rejected=RATE_LIMITED ip=${ip} retryAfter=${rate.retryAfterSec}s`);
+      }
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Too many room requests. Try again shortly.',
+        retryAfterSec: rate.retryAfterSec,
+      });
       return;
     }
-    if ([...roomManager.getAllRooms()].length >= 512) {
-      res.status(503).json({ error: 'SERVER_FULL', message: 'Server is busy. Try again shortly.' });
+    const nowMs = Date.now();
+    evictExpiredRooms(nowMs);
+    if (roomManager.getRoomCount() >= limits.maxRooms) {
+      if (logEvents) {
+        console.warn(`[bot-break] /api/rooms rejected=SERVER_FULL ip=${ip} rooms=${roomManager.getRoomCount()}/${limits.maxRooms}`);
+      }
+      res.setHeader('Retry-After', '15');
+      res.status(503).json({
+        error: 'SERVER_FULL',
+        message: 'Live server is at room capacity right now. Try again shortly.',
+        retryAfterSec: 15,
+      });
       return;
     }
-    const room = roomManager.createRoom();
+    const room = roomManager.createRoom(nowMs);
+    if (logEvents) {
+      console.log(`[bot-break] room=${room.roomCode} created ip=${ip} rooms=${roomManager.getRoomCount()}/${limits.maxRooms}`);
+    }
     res.status(201).json({
       roomCode: room.roomCode,
       hostToken: room.hostToken,
@@ -361,9 +498,15 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
   });
 
   app.get('/api/rooms/:code/summary', (req, res) => {
-    const ip = req.ip || 'unknown';
-    if (!roomManager.checkRateLimit(ip)) {
-      res.status(429).json({ error: 'RATE_LIMITED', message: 'Too many requests.' });
+    const ip = resolveClientIp(req, ipOptions);
+    const rate = summaryLimiter.take(ip);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Too many requests.',
+        retryAfterSec: rate.retryAfterSec,
+      });
       return;
     }
     const parsedCode = RoomCodeSchema.safeParse(req.params.code);
@@ -413,7 +556,6 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
     socket.on('error', () => socket.destroy());
     let reqUrl: URL;
     try { reqUrl = new URL(req.url ?? '/', 'http://localhost'); } catch { socket.destroy(); return; }
-    if (wss.clients.size >= 512) { socket.destroy(); return; }
     if (reqUrl.pathname !== '/ws') {
       socket.destroy();
       return;
@@ -425,7 +567,7 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
       try {
         const originHost = new URL(origin).host;
         if (originHost !== host) {
-          socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+          socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
           socket.destroy();
           return;
         }
@@ -435,9 +577,60 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
       }
     }
 
+    if (activeWsCount >= limits.maxWsClients) {
+      if (logEvents) {
+        console.warn(`[bot-break] /ws rejected=503 activeWs=${activeWsCount}/${limits.maxWsClients}`);
+      }
+      socket.write('HTTP/1.1 503 Service Unavailable\r\nRetry-After: 15\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    const ip = resolveClientIp(req, ipOptions);
+    const upgradeRate = wsUpgradeLimiter.take(ip);
+    if (!upgradeRate.allowed) {
+      if (logEvents) {
+        console.warn(`[bot-break] /ws rejected=429_RATE ip=${ip} retryAfter=${upgradeRate.retryAfterSec}s`);
+      }
+      socket.write(
+        `HTTP/1.1 429 Too Many Requests\r\nRetry-After: ${upgradeRate.retryAfterSec}\r\nConnection: close\r\n\r\n`
+      );
+      socket.destroy();
+      return;
+    }
+
+    const ipCurrent = wsCountByIp.get(ip) ?? 0;
+    if (ipCurrent >= limits.maxWsPerIp) {
+      if (logEvents) {
+        console.warn(`[bot-break] /ws rejected=429_IP_CAP ip=${ip} ipWs=${ipCurrent}/${limits.maxWsPerIp}`);
+      }
+      socket.write('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 15\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    activeWsCount++;
+    wsCountByIp.set(ip, ipCurrent + 1);
+    let slotReleased = false;
+    const releaseIpSlot = () => {
+      if (slotReleased) return;
+      slotReleased = true;
+      activeWsCount = Math.max(0, activeWsCount - 1);
+      const count = (wsCountByIp.get(ip) ?? 1) - 1;
+      if (count <= 0) wsCountByIp.delete(ip);
+      else wsCountByIp.set(ip, count);
+    };
+    socket.once('close', releaseIpSlot);
+
     try {
-      wss.handleUpgrade(req, socket, head, (ws) => { wss.emit('connection', ws, req); });
-    } catch { socket.destroy(); }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        ws.once('close', releaseIpSlot);
+        wss.emit('connection', ws, req);
+      });
+    } catch {
+      releaseIpSlot();
+      socket.destroy();
+    }
   });
 
   wss.on('connection', (ws) => {
@@ -514,6 +707,7 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
         clientMeta.set(ws, meta);
         displaySockets.set(displayId, ws);
         attachToRoom(room.roomCode, ws);
+        roomManager.touchRoom(room.roomCode, nowMs);
 
         sendMsg(ws, {
           type: 'welcome_display',
@@ -725,7 +919,8 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
           meta.roomCode,
           meta.seatId,
           msg.inputMode,
-          msg.nickname
+          msg.nickname,
+          nowMs
         );
         if (updated && 'errorCode' in updated) {
           sendMsg(ws, { type: 'error', code: updated.errorCode, message: updated.message });
@@ -739,19 +934,23 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
 
       if (msg.type === 'set_ready') {
         if (!meta.roomCode || !meta.seatId) return;
-        const seat = roomManager.setSeatReady(meta.roomCode, meta.seatId, msg.ready);
+        const seat = roomManager.setSeatReady(meta.roomCode, meta.seatId, msg.ready, nowMs);
         if (seat) broadcastRoomState(meta.roomCode, nowMs);
         return;
       }
 
       if (msg.type === 'set_room_options') {
         if (!meta.roomCode || !isRoomHost(meta)) return;
-        const room = roomManager.setRoomOptions(meta.roomCode, {
-          themeId: msg.themeId,
-          phonesOnly: msg.phonesOnly,
-          arenaId: msg.arenaId,
-          tournamentMode: msg.tournamentMode,
-        });
+        const room = roomManager.setRoomOptions(
+          meta.roomCode,
+          {
+            themeId: msg.themeId,
+            phonesOnly: msg.phonesOnly,
+            arenaId: msg.arenaId,
+            tournamentMode: msg.tournamentMode,
+          },
+          nowMs
+        );
         if (room) {
           broadcastRoomState(meta.roomCode, nowMs);
           broadcastSnapshot(meta.roomCode, nowMs);
@@ -875,6 +1074,7 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
         voiceSockets.set(peerId, ws);
         meta.voicePeerId = peerId;
         clientMeta.set(ws, meta);
+        roomManager.touchRoom(meta.roomCode, nowMs);
 
         sendMsg(ws, {
           type: 'voice_joined',
@@ -894,6 +1094,7 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
         if (!meta.roomCode || !meta.voicePeerId) return;
         const peer = roomVoicePeers.get(meta.roomCode)?.get(meta.voicePeerId);
         if (!peer) return;
+        roomManager.touchRoom(meta.roomCode, nowMs);
         if (msg.muted !== undefined) peer.muted = msg.muted;
         if (msg.listenOnly !== undefined) {
           peer.listenOnly = msg.listenOnly ? true : undefined;
@@ -1048,12 +1249,10 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
 
   const cleanupTimer = setInterval(() => {
     const now = Date.now();
-    // An open display is activity too; seats alone are not a complete room-liveness model.
-    for (const [code, set] of roomSockets) {
-      const room = roomManager.getRoom(code);
-      if (room && [...set].some(ws => ws.readyState === WebSocket.OPEN)) room.lastActivityAtMs = now;
-    }
-    roomManager.pruneExpiredRooms(now);
+    evictExpiredRooms(now);
+    roomCreateLimiter.prune(now);
+    summaryLimiter.prune(now);
+    wsUpgradeLimiter.prune(now);
     roomManager.pruneRateLimits(now);
     for (const [ticketId, ws] of pendingPairSockets) {
       const meta = clientMeta.get(ws);
@@ -1069,7 +1268,7 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
       for (const [id, ticket] of room.pairTickets) if (now > ticket.expiresAtMs || ticket.status === 'consumed') room.pairTickets.delete(id);
     }
     for (const code of lastCursorBroadcastMs.keys()) if (!roomManager.getRoom(code)) lastCursorBroadcastMs.delete(code);
-  }, 1000);
+  }, options.cleanupIntervalMs ?? 1000);
 
   const tickIntervalMs = Math.round(1000 / SNAPSHOT_HZ);
   const simTimer = setInterval(() => {
@@ -1093,6 +1292,7 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
       }
 
       if (events.phaseChangedTo) {
+        roomManager.touchRoom(room.roomCode, nowMs);
         broadcastRoomState(room.roomCode, nowMs);
         if (events.phaseChangedTo === 'results') {
           broadcastRoom(room.roomCode, buildMatchResultsMsg(room));
@@ -1119,7 +1319,7 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
     });
   };
 
-  return { app, server, wss, roomManager, closeAll };
+  return { app, server, wss, roomManager, limits, closeAll };
 }
 
 const isEntrypoint =
@@ -1129,8 +1329,10 @@ const isEntrypoint =
 if (isEntrypoint) {
   const port = Number(process.env.PORT ?? 8080);
   const host = process.env.HOST ?? '0.0.0.0';
-  const { server } = createBotBreakApp();
+  const { server, limits } = createBotBreakApp();
   server.listen(port, host, () => {
-    console.log(`[bot-break] listening on http://${host}:${port}`);
+    console.log(
+      `[bot-break] listening on http://${host}:${port} (maxRooms=${limits.maxRooms}, maxWs=${limits.maxWsClients}, maxWsPerIp=${limits.maxWsPerIp}, roomCreates/min=${limits.maxRoomCreatesPerMin}, idleRoomMs=${limits.idleRoomTtlMs}, emptyRoomMs=${limits.emptyRoomTtlMs}, trustProxy=${limits.trustProxyHops}, trustCfIp=${limits.trustCfConnectingIp})`
+    );
   });
 }

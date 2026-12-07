@@ -67,13 +67,15 @@ export class BotBreakWsClient {
         try { cb(msg); } catch (error) { console.error('BOT BREAK message handler failed', error); }
       }
     });
-    ws.addEventListener('close', () => {
+    ws.addEventListener('close', (ev) => {
       if (this.ws !== ws) return;
       this.ws = null;
       this.stopPing();
       if (this.openTimer !== null) window.clearTimeout(this.openTimer);
       this.openTimer = null;
       this.notifyStatus(false);
+      // 4000 indicates server explicitly closed an idle room; wait for user action instead of reconnecting.
+      if (ev?.code === 4000) return;
       this.scheduleReconnect();
     });
     ws.addEventListener('error', () => ws.close());

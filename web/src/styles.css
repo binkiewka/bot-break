@@ -1230,14 +1230,27 @@ button[aria-pressed='true'] {
 }
 
 /* Failure overlay stays out of layout and offers keyboard/touch recovery. */
-.asset-status {
+.asset-status,
+.session-status {
   position: absolute;
   z-index: 12;
   max-width: min(32rem, 90%);
-  padding: 1rem;
+  padding: 1rem 1.2rem;
   border: 1px solid var(--accent-warn);
   border-radius: 12px;
   background: var(--bg-panel, #101b2d);
   text-align: center;
 }
-.asset-status button { min-height: 44px; margin-top: .5rem; }
+.session-status {
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .55rem;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
+}
+.session-status[hidden] { display: none; }
+.session-status h2 { font-size: 1.15rem; margin: 0; }
+.session-status p { margin: 0; color: var(--text-muted); font-size: .92rem; line-height: 1.45; }
+.asset-status button,
+.session-status button { min-height: 44px; margin-top: .35rem; }

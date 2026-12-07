@@ -101,13 +101,26 @@ export interface TagDispatchResult {
   readonly hitCalibrationTarget?: boolean;
 }
 
-const IDLE_ROOM_TTL_MS = 30 * 60 * 1000;
+export interface RoomManagerOptions {
+  readonly idleRoomTtlMs?: number;
+  readonly emptyRoomTtlMs?: number;
+}
+
+const DEFAULT_IDLE_ROOM_TTL_MS = 15 * 60 * 1000;
+const DEFAULT_EMPTY_ROOM_TTL_MS = 5 * 60 * 1000;
 const RATE_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 60;
 
 export class RoomManager {
   private readonly rooms = new Map<string, RoomRecord>();
   private readonly ipHits = new Map<string, number[]>();
+  private readonly idleRoomTtlMs: number;
+  private readonly emptyRoomTtlMs: number;
+
+  constructor(options: RoomManagerOptions = {}) {
+    this.idleRoomTtlMs = options.idleRoomTtlMs ?? DEFAULT_IDLE_ROOM_TTL_MS;
+    this.emptyRoomTtlMs = options.emptyRoomTtlMs ?? DEFAULT_EMPTY_ROOM_TTL_MS;
+  }
 
   checkRateLimit(ipKey: string, nowMs: number = Date.now()): boolean {
     if (!this.ipHits.has(ipKey) && this.ipHits.size >= 10000) {
@@ -143,7 +156,6 @@ export class RoomManager {
   }
 
   createRoom(nowMs: number = Date.now()): RoomRecord {
-    this.pruneExpiredRooms(nowMs);
     const roomCode = this.generateRoomCode();
     const room: RoomRecord = {
       roomCode,
@@ -165,13 +177,33 @@ export class RoomManager {
     return this.rooms.get(roomCode.trim().toUpperCase());
   }
 
-  pruneExpiredRooms(nowMs: number = Date.now()): void {
+  getRoomCount(): number {
+    return this.rooms.size;
+  }
+
+  touchRoom(roomCode: string, nowMs: number = Date.now()): void {
+    const room = this.getRoom(roomCode);
+    if (room) room.lastActivityAtMs = Math.max(room.lastActivityAtMs, nowMs);
+  }
+
+  pruneExpiredRooms(
+    nowMs: number = Date.now(),
+    hasOpenSockets?: (roomCode: string) => boolean
+  ): string[] {
+    const expired: string[] = [];
     for (const [code, room] of this.rooms.entries()) {
-      const anyConnected = room.seats.some((s) => s.connected);
-      if (!anyConnected && nowMs - room.lastActivityAtMs > IDLE_ROOM_TTL_MS) {
+      const phase = room.simulation.getPhase();
+      if (phase === 'countdown' || phase === 'playing') continue;
+      const occupied = hasOpenSockets
+        ? hasOpenSockets(code)
+        : room.seats.some((s) => s.connected);
+      const ttl = occupied ? this.idleRoomTtlMs : this.emptyRoomTtlMs;
+      if (nowMs - room.lastActivityAtMs > ttl) {
         this.rooms.delete(code);
+        expired.push(code);
       }
     }
+    return expired;
   }
 
   joinOrResumeSeat(
@@ -286,12 +318,19 @@ export class RoomManager {
     return removed;
   }
 
-  setSeatReady(roomCode: string, seatId: string, ready: boolean): SeatRecord | undefined {
+  setSeatReady(
+    roomCode: string,
+    seatId: string,
+    ready: boolean,
+    nowMs: number = Date.now()
+  ): SeatRecord | undefined {
     const room = this.getRoom(roomCode);
     if (!room) return undefined;
     const seat = room.seats.find((s) => s.seatId === seatId);
     if (!seat) return undefined;
     seat.ready = ready;
+    seat.lastSeenAtMs = nowMs;
+    room.lastActivityAtMs = Math.max(room.lastActivityAtMs, nowMs);
     return seat;
   }
 
@@ -299,7 +338,8 @@ export class RoomManager {
     roomCode: string,
     seatId: string,
     inputMode: InputMode,
-    nickname?: string
+    nickname?: string,
+    nowMs: number = Date.now()
   ): SeatRecord | { errorCode: string; message: string } | undefined {
     const room = this.getRoom(roomCode);
     if (!room) return undefined;
@@ -316,12 +356,15 @@ export class RoomManager {
       const clean = sanitizeNickname(nickname);
       if (clean) seat.nickname = clean;
     }
+    seat.lastSeenAtMs = nowMs;
+    room.lastActivityAtMs = Math.max(room.lastActivityAtMs, nowMs);
     return seat;
   }
 
   setRoomOptions(
     roomCode: string,
-    patch: Partial<{ themeId: ThemeId; phonesOnly: boolean; arenaId: ArenaId; tournamentMode: boolean }>
+    patch: Partial<{ themeId: ThemeId; phonesOnly: boolean; arenaId: ArenaId; tournamentMode: boolean }>,
+    nowMs: number = Date.now()
   ): RoomRecord | undefined {
     const room = this.getRoom(roomCode);
     if (!room) return undefined;
@@ -344,6 +387,7 @@ export class RoomManager {
     if ((patch.arenaId || patch.themeId) && room.simulation.getPhase() === 'warmup') {
       room.simulation.setArena(nextArenaId);
     }
+    room.lastActivityAtMs = Math.max(room.lastActivityAtMs, nowMs);
     return room;
   }
 
@@ -354,6 +398,7 @@ export class RoomManager {
   ): PairTicketRecord | undefined {
     const room = this.getRoom(roomCode);
     if (!room) return undefined;
+    room.lastActivityAtMs = Math.max(room.lastActivityAtMs, nowMs);
     // Prune stale tickets
     for (const [tid, t] of room.pairTickets.entries()) {
       if (nowMs > t.expiresAtMs || t.status === 'consumed' || t.displayId === displayId) {
@@ -399,6 +444,7 @@ export class RoomManager {
     ticket.status = 'pending_confirm';
     ticket.claimedNickname = sanitizeNickname(nickname) || 'Remote Phone';
     ticket.claimedInputMode = inputMode;
+    room.lastActivityAtMs = Math.max(room.lastActivityAtMs, nowMs);
     return ticket;
   }
 

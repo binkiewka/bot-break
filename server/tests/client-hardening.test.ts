@@ -94,6 +94,14 @@ describe('Browser socket lifecycle', () => {
     socket.emit('message', { data: JSON.stringify({ type: 'pong', clientTs: Date.now(), serverTs: 1000 }) });
     expect(error).toHaveBeenCalledOnce(); expect(later).toHaveBeenCalledOnce(); client.dispose();
   });
+  it('does not auto-reconnect when the server closes an idle room with code 4000', () => {
+    fakeBrowser(); const client = new BotBreakWsClient(); client.connect();
+    const socket = FakeSocket.instances[0]; socket.open();
+    socket.readyState = 3; socket.emit('close', { code: 4000 });
+    vi.advanceTimersByTime(30000);
+    expect(FakeSocket.instances).toHaveLength(1);
+    client.dispose();
+  });
 });
 
 describe('Progressive assets and recovery', () => {

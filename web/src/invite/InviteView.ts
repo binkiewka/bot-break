@@ -52,7 +52,7 @@ export class InviteView {
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(this.roomCode)}/summary`);
       if (!res.ok) {
-        statusEl.textContent = t('inv.expired');
+        statusEl.textContent = res.status === 429 ? t('inv.rateLimited') : t('inv.expired');
         return;
       }
       const data = (await res.json()) as RoomSummaryResponse;

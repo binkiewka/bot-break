@@ -88,6 +88,40 @@ docker run --name bot-break --restart unless-stopped \
 
 The runtime is a single non-root, CPU-only container. It serves the web client, WebSocket game server and `/health`. Add a trusted HTTPS reverse proxy for phones; see [deployment and cache versioning](deploy/README.md).
 
+### Live session caps & rate limits
+
+The server includes built-in, env-configurable capacity and rate limits so a public demo or shared host cannot be exhausted by idle tabs or request floods. All limits work out of the box with sensible defaults and can be tuned via environment variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MAX_ROOMS` | `64` | Maximum concurrent rooms (`503 SERVER_FULL` when full). |
+| `MAX_WS_CLIENTS` | `256` | Maximum concurrent WebSocket connections (`503` on upgrade when full). |
+| `MAX_WS_PER_IP` | `16` | Maximum concurrent WebSockets per client IP (`429` on upgrade; `12`–`16` comfortably covers a TV + 6 phones behind one NAT). |
+| `MAX_ROOM_CREATES_PER_MIN` | `10` | Per-IP `POST /api/rooms` creations per minute (`429 RATE_LIMITED`). |
+| `MAX_SUMMARY_REQUESTS_PER_MIN` | `60` | Per-IP `/api/rooms/:code/summary` lookups per minute. |
+| `MAX_WS_UPGRADES_PER_MIN` | `max(60, MAX_WS_PER_IP * 6)` | Per-IP `/ws` upgrade attempts per minute. |
+| `IDLE_ROOM_TTL_MS` | `900000` (15 min) | Idle timeout for warm-up/results rooms with open tabs (active playing matches are never evicted). |
+| `EMPTY_ROOM_TTL_MS` | `300000` (5 min) | Faster cleanup for rooms with zero connected sockets. |
+| `TRUST_PROXY_HOPS` | `1` | Trusted `X-Forwarded-For` reverse-proxy hops (`0` if direct; `2` if two proxies append without stripping). |
+| `TRUST_CF_CONNECTING_IP` | `false` | Set `true` only when the origin is locked behind Cloudflare and rate limits should key on `CF-Connecting-IP`. |
+
+Example tighter limits for a public demo container:
+
+```sh
+docker run -d --name bot-break --restart unless-stopped \
+  -p 127.0.0.1:8788:8080 \
+  -e MAX_ROOMS=24 \
+  -e MAX_WS_CLIENTS=96 \
+  -e MAX_WS_PER_IP=12 \
+  -e MAX_ROOM_CREATES_PER_MIN=6 \
+  -e IDLE_ROOM_TTL_MS=600000 \
+  -e EMPTY_ROOM_TTL_MS=180000 \
+  -e TRUST_CF_CONNECTING_IP=true \
+  bot-break:local
+```
+
+When full, rate-limited, or closed for inactivity, the display page shows a localized status message with a **Try Again / Start New Room** button instead of failing silently. See [deploy/README.md](deploy/README.md) and [docs/HARDENING.md](docs/HARDENING.md) for full details.
+
 ## Checks
 
 ```sh
@@ -99,7 +133,7 @@ pnpm exec playwright install chromium
 node scripts/browser-smoke.mjs
 ```
 
-Current local verification: **61 tests**, **99,288 simulation snapshots** across all 12 arenas, and **11 browser checks**. Browser tests run an isolated loopback server, not the live game. On Linux CI, use `pnpm exec playwright install --with-deps chromium` to install browser system dependencies too.
+Current local verification: **67 tests**, **99,288 simulation snapshots** across all 12 arenas, and **11 browser checks**. Browser tests run an isolated loopback server, not the live game. On Linux CI, use `pnpm exec playwright install --with-deps chromium` to install browser system dependencies too.
 
 CI is configured in [.github/workflows/ci.yml](.github/workflows/ci.yml); hosted results appear in the repository’s **Actions** tab. Details and remaining hardware checks: [docs/HARDENING.md](docs/HARDENING.md).
 
@@ -120,7 +154,7 @@ The baked runtime art is included: **Blender and Godot are not needed to run the
 
 ## Release
 
-**App:** 0.1.2 · **asset cache:** `20261207-popup-1`. Artwork and metadata use versioned URLs; JS/CSS use content-hashed filenames. Existing game tabs need one normal reload after a deployment, not a storage reset.
+**App:** 0.1.3 · **asset cache:** `20261207-popup-1`. Artwork and metadata use versioned URLs; JS/CSS use content-hashed filenames. Existing game tabs need one normal reload after a deployment, not a storage reset.
 
 ## Licence
 

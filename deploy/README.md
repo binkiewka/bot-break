@@ -45,6 +45,16 @@ The alternative `bot-break-loopback` service is enabled with `--profile loopback
 | `NODE_ENV` | `production` for deployed builds. |
 | `BOT_BREAK_DOMAIN` | Operator placeholder used in reverse-proxy examples, not an application authentication setting. |
 | `CADDY_PROXY_NETWORK` | Existing external network used by the Compose example. |
+| `MAX_ROOMS` | Maximum concurrent active rooms (`64` default; e.g. `16`–`32` for a public demo). Returns `503 SERVER_FULL` when full. |
+| `MAX_WS_CLIENTS` | Maximum concurrent WebSocket connections (`256` default; e.g. `64`–`128` for a public demo). Returns `503` on upgrade when full. |
+| `MAX_WS_PER_IP` | Maximum concurrent WebSockets per client IP (`16` default; e.g. `12` allows one shared display + 6 phones behind one household NAT). |
+| `MAX_ROOM_CREATES_PER_MIN` | Per-IP `POST /api/rooms` limit per minute (`10` default; returns `429 RATE_LIMITED` + `Retry-After`). |
+| `MAX_SUMMARY_REQUESTS_PER_MIN` | Per-IP `GET /api/rooms/:code/summary` limit per minute (`60` default). |
+| `MAX_WS_UPGRADES_PER_MIN` | Per-IP `/ws` upgrade attempts per minute (default `max(60, MAX_WS_PER_IP * 6)`). |
+| `IDLE_ROOM_TTL_MS` | Idle timeout for rooms with open tabs in warm-up/results (`900000` / 15 min default; active playing matches are never evicted). |
+| `EMPTY_ROOM_TTL_MS` | Faster timeout for rooms with zero connected sockets (`300000` / 5 min default). |
+| `TRUST_PROXY_HOPS` | Number of trusted reverse-proxy hops for `X-Forwarded-For` (`1` default; set `0` if exposed directly, or `2` behind Cloudflare + Caddy if Caddy appends without stripping). |
+| `TRUST_CF_CONNECTING_IP` | Set `true` only when the origin is locked behind Cloudflare and you want rate limits keyed on `CF-Connecting-IP` (`false` default). |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Optional voice-chat TURN configuration. |
 | `VOICE_ICE_SERVERS_JSON` | Optional voice ICE-server override array. |
 

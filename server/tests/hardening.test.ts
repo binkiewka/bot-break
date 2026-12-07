@@ -1,7 +1,9 @@
 import { once } from 'node:events';
+import type http from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { createBotBreakApp, type BotBreakApp } from '../src/index.js';
+import { createBotBreakApp, type BotBreakApp, type BotBreakServerOptions } from '../src/index.js';
+import { SlidingWindowLimiter, resolveClientIp } from '../src/connection-limits.js';
 import { RoomManager } from '../src/room-manager.js';
 import { MatchSimulation } from '../src/simulation.js';
 
@@ -15,15 +17,16 @@ afterEach(async () => {
   await app?.closeAll();
   app = undefined;
 });
-async function setup() {
-  app = createBotBreakApp({ serveStatic: false });
+async function setup(options: BotBreakServerOptions = {}) {
+  app = createBotBreakApp({ serveStatic: false, ...options });
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
   const address = app.server.address();
   if (!address || typeof address === 'string') throw new Error('No port');
+  const httpBase = `http://127.0.0.1:${address.port}`;
   const url = `ws://127.0.0.1:${address.port}/ws`;
-  async function connect() {
-    const ws = new WebSocket(url);
+  async function connect(headers?: Record<string, string>) {
+    const ws = new WebSocket(url, headers ? { headers } : undefined);
     const messages: any[] = [];
     ws.on('message', (raw) => messages.push(JSON.parse(raw.toString())));
     ws.on('error', () => {});
@@ -40,7 +43,7 @@ async function setup() {
       throw new Error(`Timed out: ${type}`);
     } };
   }
-  return { app, connect };
+  return { app, httpBase, url, connect };
 }
 const join = (code: string, seatToken?: string) => ({ type: 'join_seat', roomCode: code, nickname: 'phone', inputMode: 'trackpad', seatToken });
 
@@ -188,5 +191,125 @@ describe('Shot accounting', () => {
     expect(shot('clean', .8, .7, 7200)?.pointsDelta).toBe(-1);
     expect(result.seat.stats.shots).toBe(4); expect(result.seat.stats.successfulShots).toBe(2); expect(result.seat.stats.hits).toBe(1);
     shot('too-soon', .5, .1, 7201); expect(result.seat.stats.shots).toBe(4);
+  });
+});
+
+describe('Live session capacity, rate limits, and idle expiry', () => {
+  it('resolves client IPs across proxy hops and optional Cloudflare headers', () => {
+    const req = (remoteAddress: string, headers: Record<string, string> = {}) =>
+      ({ socket: { remoteAddress }, headers }) as unknown as http.IncomingMessage;
+
+    expect(resolveClientIp(req('::ffff:127.0.0.1', { 'x-forwarded-for': '203.0.113.5' }), { trustProxyHops: 0, trustCfConnectingIp: false })).toBe('127.0.0.1');
+    expect(resolveClientIp(req('::ffff:127.0.0.1', { 'x-forwarded-for': '203.0.113.5' }), { trustProxyHops: 1, trustCfConnectingIp: false })).toBe('203.0.113.5');
+    expect(resolveClientIp(req('127.0.0.1', { 'x-forwarded-for': '198.51.100.9, 172.70.1.2' }), { trustProxyHops: 2, trustCfConnectingIp: false })).toBe('198.51.100.9');
+    expect(resolveClientIp(req('127.0.0.1', { 'x-forwarded-for': '1.2.3.4', 'cf-connecting-ip': '203.0.113.77' }), { trustProxyHops: 1, trustCfConnectingIp: true })).toBe('203.0.113.77');
+    expect(resolveClientIp(req('127.0.0.1', { 'x-forwarded-for': '203.0.113.5', 'cf-connecting-ip': '198.51.100.88' }), { trustProxyHops: 1, trustCfConnectingIp: false })).toBe('203.0.113.5');
+  });
+
+  it('computes sliding-window limits, retry-after, and key bounds cleanly', () => {
+    const limiter = new SlidingWindowLimiter(10_000, 2, 2);
+    expect(limiter.take('a', 1000).allowed).toBe(true);
+    expect(limiter.take('a', 2000).allowed).toBe(true);
+    const blocked = limiter.take('a', 2500);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSec).toBe(9);
+    expect(limiter.take('b', 2500).allowed).toBe(true);
+    expect(limiter.take('c', 2500).allowed).toBe(false);
+    expect(limiter.take('a', 11_001).allowed).toBe(true);
+  });
+
+  it('enforces maxRooms (503) and separate per-IP room creation vs summary rate limits (429)', async () => {
+    const { httpBase } = await setup({ maxRooms: 2, maxRoomCreatesPerMin: 2, maxSummaryRequestsPerMin: 2, trustProxyHops: 1 });
+    const r1 = await fetch(`${httpBase}/api/rooms`, { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.1' } });
+    expect(r1.status).toBe(201);
+    const { roomCode } = (await r1.json()) as { roomCode: string };
+    const r2 = await fetch(`${httpBase}/api/rooms`, { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.1' } });
+    expect(r2.status).toBe(201);
+
+    // Same IP hits room creation rate limit (429) with Retry-After.
+    const r3 = await fetch(`${httpBase}/api/rooms`, { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.1' } });
+    expect(r3.status).toBe(429);
+    expect(Number(r3.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+    expect((await r3.json()).error).toBe('RATE_LIMITED');
+
+    // A different IP hits global maxRooms capacity (503 SERVER_FULL).
+    const r4 = await fetch(`${httpBase}/api/rooms`, { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.2' } });
+    expect(r4.status).toBe(503);
+    expect(r4.headers.get('retry-after')).toBe('15');
+    expect((await r4.json()).error).toBe('SERVER_FULL');
+
+    // Summary endpoint has its own independent limiter.
+    expect((await fetch(`${httpBase}/api/rooms/${roomCode}/summary`, { headers: { 'x-forwarded-for': '198.51.100.1' } })).status).toBe(200);
+    expect((await fetch(`${httpBase}/api/rooms/${roomCode}/summary`, { headers: { 'x-forwarded-for': '198.51.100.1' } })).status).toBe(200);
+    expect((await fetch(`${httpBase}/api/rooms/${roomCode}/summary`, { headers: { 'x-forwarded-for': '198.51.100.1' } })).status).toBe(429);
+  });
+
+  it('enforces per-IP and global WebSocket connection caps and releases slots on close', async () => {
+    const { url, connect } = await setup({ maxWsPerIp: 2, maxWsClients: 3, trustProxyHops: 1 });
+    const a1 = await connect({ 'x-forwarded-for': '203.0.113.10' });
+    await connect({ 'x-forwarded-for': '203.0.113.10' });
+
+    // Third socket from same IP gets 429 on upgrade.
+    const rejectedPerIp = new Promise<number>((resolve, reject) => {
+      const ws = new WebSocket(url, { headers: { 'x-forwarded-for': '203.0.113.10' } });
+      clients.push(ws);
+      ws.once('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
+      ws.once('open', () => reject(new Error('Should have been rejected')));
+      ws.on('error', () => {});
+    });
+    expect(await rejectedPerIp).toBe(429);
+
+    // Different IP can use the 3rd global slot; 4th global slot gets 503.
+    await connect({ 'x-forwarded-for': '203.0.113.11' });
+    const rejectedGlobal = new Promise<number>((resolve, reject) => {
+      const ws = new WebSocket(url, { headers: { 'x-forwarded-for': '203.0.113.12' } });
+      clients.push(ws);
+      ws.once('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
+      ws.once('open', () => reject(new Error('Should have been rejected')));
+      ws.on('error', () => {});
+    });
+    expect(await rejectedGlobal).toBe(503);
+
+    // Closing one socket releases both its IP slot and global slot.
+    a1.ws.close();
+    await sleep(40);
+    const a3 = await connect({ 'x-forwarded-for': '203.0.113.10' });
+    expect((await a3.send({ type: 'ping', clientTs: 9 }, 'pong')).clientTs).toBe(9);
+  });
+
+  it('evicts idle display rooms and frees capacity while protecting active playing rooms', async () => {
+    const { app, httpBase, connect } = await setup({
+      maxRooms: 1,
+      idleRoomTtlMs: 1000,
+      emptyRoomTtlMs: 1000,
+      cleanupIntervalMs: 30,
+    });
+    const res = await fetch(`${httpBase}/api/rooms`, { method: 'POST' });
+    expect(res.status).toBe(201);
+    const { roomCode, hostToken } = (await res.json()) as { roomCode: string; hostToken: string };
+    const display = await connect();
+    await display.send({ type: 'hello_display', roomCode, hostToken }, 'welcome_display');
+
+    // Backdate lastActivityAtMs to simulate an idle background display tab past TTL.
+    const room = app.roomManager.getRoom(roomCode)!;
+    const closed = once(display.ws, 'close');
+    room.lastActivityAtMs = Date.now() - 2000;
+    const [closeCode] = await closed;
+    expect(closeCode).toBe(4000);
+    expect(display.messages.some((m) => m.type === 'error' && m.code === 'ROOM_IDLE_EXPIRED')).toBe(true);
+    expect(app.roomManager.getRoom(roomCode)).toBeUndefined();
+
+    // Freed capacity allows creating a new room immediately.
+    const res2 = await fetch(`${httpBase}/api/rooms`, { method: 'POST' });
+    expect(res2.status).toBe(201);
+
+    // Active playing rooms are never evicted even if lastActivityAtMs is old.
+    const rm = new RoomManager({ idleRoomTtlMs: 1000, emptyRoomTtlMs: 1000 });
+    const playingRoom = rm.createRoom(1000);
+    rm.joinOrResumeSeat(playingRoom.roomCode, 'mouse', 'mouse', undefined, 1000);
+    rm.startMatch(playingRoom.roomCode, true, 1000);
+    playingRoom.simulation.step(5000);
+    expect(rm.pruneExpiredRooms(100_000, () => true)).toEqual([]);
+    expect(rm.getRoom(playingRoom.roomCode)).toBeDefined();
   });
 });

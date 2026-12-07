@@ -204,6 +204,16 @@ const MESSAGES = {
     'canvas.retry': 'Retry loading',
     'disp.connectionStale': 'Connection interrupted — waiting for the server…',
     'disp.connectionRestored': 'Connection restored.',
+    'disp.serverFullTitle': 'Live server is at capacity',
+    'disp.serverFullBody': 'All active demo rooms are currently in use. Please try again in a moment.',
+    'disp.rateLimitedTitle': 'Too many requests',
+    'disp.rateLimitedBody': 'You started several rooms quickly from this network. Wait a moment and try again.',
+    'disp.idleExpiredTitle': 'Room closed due to inactivity',
+    'disp.idleExpiredBody': 'Inactive rooms are automatically released so other players can join.',
+    'disp.createFailedTitle': 'Could not start a room',
+    'disp.createFailedBody': 'The server could not create a room right now. Check your connection and try again.',
+    'disp.retryRoom': 'Try Again',
+    'disp.newRoom': 'Start New Room',
     'canvas.testTarget': 'TEST TARGET',
 
     'ctrl.header': 'CONTROLLER',
@@ -318,6 +328,7 @@ const MESSAGES = {
     'inv.watchDisplay': 'Watch on This Display',
     'inv.usePhone': 'Use This Device as Phone Controller',
     'inv.expired': 'This room code has expired or does not exist.',
+    'inv.rateLimited': 'Too many requests from your network. Please wait a moment and reload.',
     'inv.status':
       '{count} of {max} seats filled{phones}. Choose how you want to join:',
     'inv.phonesOnlySuffix': ' · Phones Only',
@@ -505,6 +516,16 @@ const MESSAGES = {
     'canvas.retry': 'Spróbuj ponownie',
     'disp.connectionStale': 'Połączenie przerwane — oczekiwanie na serwer…',
     'disp.connectionRestored': 'Połączenie przywrócone.',
+    'disp.serverFullTitle': 'Serwer osiągnął limit pokoi',
+    'disp.serverFullBody': 'Wszystkie aktywne pokoje demo są obecnie zajęte. Spróbuj ponownie za chwilę.',
+    'disp.rateLimitedTitle': 'Zbyt wiele zapytań',
+    'disp.rateLimitedBody': 'Utworzono kilka pokoi w krótkim czasie z tej sieci. Poczekaj chwilę i spróbuj ponownie.',
+    'disp.idleExpiredTitle': 'Pokój zamknięty z powodu bezczynności',
+    'disp.idleExpiredBody': 'Nieaktywne pokoje są automatycznie zwalniane, aby inni gracze mogli zagrać.',
+    'disp.createFailedTitle': 'Nie udało się utworzyć pokoju',
+    'disp.createFailedBody': 'Serwer nie mógł teraz utworzyć pokoju. Sprawdź połączenie i spróbuj ponownie.',
+    'disp.retryRoom': 'Spróbuj ponownie',
+    'disp.newRoom': 'Utwórz nowy pokój',
     'canvas.testTarget': 'CEL TESTOWY',
 
     'ctrl.header': 'KONTROLER',
@@ -619,6 +640,7 @@ const MESSAGES = {
     'inv.watchDisplay': 'Oglądaj na tym ekranie',
     'inv.usePhone': 'Użyj tego urządzenia jako kontrolera',
     'inv.expired': 'Ten kod pokoju wygasł lub nie istnieje.',
+    'inv.rateLimited': 'Zbyt wiele zapytań z Twojej sieci. Poczekaj chwilę i odśwież stronę.',
     'inv.status':
       'Zajęte miejsca: {count} z {max}{phones}. Wybierz, jak chcesz dołączyć:',
     'inv.phonesOnlySuffix': ' · Tylko telefony',
@@ -1013,6 +1035,9 @@ const PL_ERRORS: Record<string, string> = {
   DISPLAY_GONE: 'Ekran źródłowy rozłączył się.',
   VOICE_FULL: 'Kanał głosowy jest pełny (maks. 8 osób).',
   NO_ROOM: 'Najpierw połącz się z ekranem lub miejscem gracza.',
+  SERVER_FULL: 'Serwer osiągnął limit aktywnych pokoi. Spróbuj ponownie za chwilę.',
+  RATE_LIMITED: 'Zbyt wiele zapytań. Poczekaj chwilę i spróbuj ponownie.',
+  ROOM_IDLE_EXPIRED: 'Pokój został zamknięty z powodu braku aktywności. Utwórz nowy pokój, aby grać dalej.',
 };
 
 export function translateServerError(
