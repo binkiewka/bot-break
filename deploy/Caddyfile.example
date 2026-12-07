@@ -1,0 +1,19 @@
+# Sample-only Caddyfile snippets for BOT BREAK (do not modify live proxy without approval)
+
+# Option A: Caddy in Docker on the same external proxy network (`bot-break` alias)
+# {$BOT_BREAK_DOMAIN} {
+#   encode zstd gzip
+#   reverse_proxy bot-break:8080
+# }
+
+# Option B: Caddy running on host OS with loopback-published container
+# {$BOT_BREAK_DOMAIN} {
+#   encode zstd gzip
+#   reverse_proxy 127.0.0.1:8080
+# }
+
+# Option C: Remote Caddy box on LAN pointing to this host (e.g. port 8788)
+# botbreak.binkiewka.org {
+#   encode zstd gzip
+#   reverse_proxy 192.0.2.10:8788
+# }

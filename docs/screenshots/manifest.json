@@ -1,0 +1,87 @@
+{
+  "appVersion": "0.1.2",
+  "assetCacheVersion": "20261207-popup-1",
+  "capturedAt": "2026-12-07T18:34:36.444Z",
+  "source": "isolated local production build",
+  "method": "Unretouched Playwright JPEG captures, quality 85; original PNG captures retained locally. Fictional player Alex. Real UI controls, automated browser pointer inputs, and ordinary live match clocks; simulation state observed only for shot/frame selection; no gameplay fixtures or injected scores.",
+  "captures": [
+    {
+      "capturedAt": "2026-12-07T18:34:36.442Z",
+      "file": "tactical.jpg",
+      "description": "Tactical Killhouse — actual two-player gameplay",
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "fullPage": false,
+      "bytes": 264536,
+      "sha256": "69933b38e35ace7ae601c1bbdebed790480cb4938b979e87e65e21b520391613"
+    },
+    {
+      "file": "lobby.jpg",
+      "description": "Night Shift Depot lobby and arena selection",
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "fullPage": false,
+      "bytes": 250958,
+      "sha256": "9a2583796a0184852c46fdcdc62ebcc71b0c4ab1393bba1f861053721257bf1d"
+    },
+    {
+      "file": "depot.jpg",
+      "description": "Night Shift Depot — actual two-player gameplay",
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "fullPage": false,
+      "bytes": 210261,
+      "sha256": "2f9fbc1e199d83dfefe15f45464511a9d441a2c88ce9cf2270b831bdcf7cb825"
+    },
+    {
+      "file": "controller.jpg",
+      "description": "Mobile browser trackpad controller during the round",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "fullPage": true,
+      "bytes": 55182,
+      "sha256": "59e94320d5ff744545d5b02fcb5e3242730e65fa2551b480aa56387d46bbba19"
+    },
+    {
+      "file": "neon.jpg",
+      "description": "Cyber Neon Lab — actual two-player gameplay",
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "fullPage": false,
+      "bytes": 215940,
+      "sha256": "22340c996c294f2f92de548ee84d2dd082ebd22f9b436c58b07d4dfa9d235253"
+    },
+    {
+      "file": "carnival.jpg",
+      "description": "Carnival Midway — actual two-player gameplay",
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "fullPage": false,
+      "bytes": 251710,
+      "sha256": "ae3d1528e4635566776fd6d5c4e1605842c0b886092f483aad30c8342c35b326"
+    },
+    {
+      "file": "results.jpg",
+      "description": "End-of-shift report after an unmodified 90-second round",
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "fullPage": false,
+      "bytes": 96299,
+      "sha256": "7ba16778573b17bf1521bd3e3d2c3d4ac7bd41cbf27cb1174cdf89243164d64e"
+    }
+  ]
+}

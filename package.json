@@ -1,0 +1,23 @@
+{
+  "name": "bot-break",
+  "version": "0.1.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm --filter @bot-break/shared build && pnpm --filter @bot-break/web build && pnpm --filter @bot-break/server build",
+    "test": "pnpm --filter @bot-break/server test",
+    "typecheck": "pnpm -r typecheck",
+    "test:browser": "pnpm build && node scripts/browser-smoke.mjs",
+    "test:simulation": "pnpm build && node scripts/simulation-check.mjs",
+    "screenshots": "pnpm build && node scripts/capture-readme.mjs"
+  },
+  "engines": {
+    "node": "^22.0.0 || >=24.0.0"
+  },
+  "devDependencies": {
+    "playwright": "1.61.1"
+  },
+  "packageManager": "pnpm@10.32.1",
+  "license": "PolyForm-Noncommercial-1.0.0"
+}

@@ -1,0 +1,12 @@
+* text=auto
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.blend binary
+*.exr binary
+*.bin binary
+
+# Preserve upstream licence text verbatim, including its final blank line.
+/LICENSES/* -whitespace

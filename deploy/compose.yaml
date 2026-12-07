@@ -1,0 +1,42 @@
+services:
+  bot-break:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: bot-break
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-8080}
+      HOST: 0.0.0.0
+    networks:
+      proxy:
+        aliases:
+          - bot-break
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # Optional loopback-only mode when Caddy runs directly on the host OS:
+  # docker compose --profile loopback up -d bot-break-loopback
+  bot-break-loopback:
+    profiles: ["loopback"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: bot-break-loopback
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-8080}
+      HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
+
+networks:
+  proxy:
+    external: true
+    name: ${CADDY_PROXY_NETWORK:-caddy_net}

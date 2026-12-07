@@ -1,0 +1,40 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Enable pinned pnpm
+        run: corepack enable && corepack prepare pnpm@10.32.1 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: node scripts/simulation-check.mjs
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Isolated browser checks
+        run: node scripts/browser-smoke.mjs
+        env:
+          BOT_BREAK_QA_OUTPUT_DIR: artifacts/ci-browser
+      - name: Preserve browser diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: browser-checks
+          path: artifacts/ci-browser/
+          if-no-files-found: ignore
+          retention-days: 7

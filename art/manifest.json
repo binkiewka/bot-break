@@ -1,0 +1,723 @@
+{
+  "project": "BOT BREAK",
+  "milestone": "1-4 Party Release",
+  "maxAtlasSize": 2048,
+  "assets": [
+    {
+      "id": "depot_logo",
+      "source": "art/images/depot_logo.png",
+      "output": "web/public/assets/depot_logo.png",
+      "dimensions": [
+        1376,
+        768
+      ],
+      "generator": "image-generator (converted from JPG to PNG)",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "poster_incident",
+      "source": "art/images/poster_incident.png",
+      "output": "embedded in art/blender/blend/depot_arena.blend",
+      "dimensions": [
+        896,
+        1200
+      ],
+      "generator": "image-generator (converted from JPG to PNG)",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "poster_cleaner",
+      "source": "art/images/poster_cleaner.png",
+      "output": "embedded in art/blender/blend/depot_arena.blend",
+      "dimensions": [
+        896,
+        1200
+      ],
+      "generator": "image-generator (converted from JPG to PNG)",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_base",
+      "source": "art/blender/build_arena.py -> art/blender/blend/depot_arena.blend",
+      "output": "web/public/assets/arena_base.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (160 samples, Blackman-Harris, AgX)",
+      "command": "blender -b --python \"art/blender/build_arena.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_fg",
+      "source": "art/blender/build_arena.py -> art/blender/blend/depot_arena.blend",
+      "output": "web/public/assets/arena_fg.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent",
+      "command": "blender -b --python \"art/blender/build_arena.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "runner_sheet",
+      "source": "art/blender/build_bots.py -> art/blender/blend/runner_bot.blend",
+      "output": "web/public/assets/runner_sheet.png",
+      "dimensions": [
+        1920,
+        1536
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        4
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "skipper_sheet",
+      "source": "art/blender/build_bots.py -> art/blender/blend/skipper_bot.blend",
+      "output": "web/public/assets/skipper_sheet.png",
+      "dimensions": [
+        1920,
+        1536
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        4
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "gold_return_sheet",
+      "source": "art/blender/build_bots.py -> art/blender/blend/gold_return_bot.blend",
+      "output": "web/public/assets/gold_return_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "cleaner_sheet",
+      "source": "art/blender/build_bots.py -> art/blender/blend/cleaner_bot.blend",
+      "output": "web/public/assets/cleaner_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "vfx_recall_pulse",
+      "source": "art/godot-vfx/shaders/recall_pulse.gdshader + scripts/bake_vfx.gd",
+      "output": "web/public/assets/vfx_recall_pulse.png",
+      "dimensions": [
+        2048,
+        256
+      ],
+      "frameSize": [
+        256,
+        256
+      ],
+      "generator": "Godot 4.7.2 SubViewport OpenGL3",
+      "command": "godot --rendering-driver opengl3 --path \"art/godot-vfx\" --script res://scripts/bake_vfx.gd",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "vfx_hit_burst",
+      "source": "art/godot-vfx/shaders/hit_burst.gdshader + scripts/bake_vfx.gd",
+      "output": "web/public/assets/vfx_hit_burst.png",
+      "dimensions": [
+        2048,
+        256
+      ],
+      "frameSize": [
+        256,
+        256
+      ],
+      "generator": "Godot 4.7.2 SubViewport OpenGL3",
+      "command": "godot --rendering-driver opengl3 --path \"art/godot-vfx\" --script res://scripts/bake_vfx.gd",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "vfx_miss_ring",
+      "source": "art/godot-vfx/shaders/miss_ring.gdshader + scripts/bake_vfx.gd",
+      "output": "web/public/assets/vfx_miss_ring.png",
+      "dimensions": [
+        2048,
+        256
+      ],
+      "frameSize": [
+        256,
+        256
+      ],
+      "generator": "Godot 4.7.2 SubViewport OpenGL3",
+      "command": "godot --rendering-driver opengl3 --path \"art/godot-vfx\" --script res://scripts/bake_vfx.gd",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "vfx_gold_aura",
+      "source": "art/godot-vfx/shaders/gold_aura.gdshader + scripts/bake_vfx.gd",
+      "output": "web/public/assets/vfx_gold_aura.png",
+      "dimensions": [
+        2048,
+        256
+      ],
+      "frameSize": [
+        256,
+        256
+      ],
+      "generator": "Godot 4.7.2 SubViewport OpenGL3",
+      "command": "godot --rendering-driver opengl3 --path \"art/godot-vfx\" --script res://scripts/bake_vfx.gd",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "vfx_cleaner_mope",
+      "source": "art/godot-vfx/shaders/cleaner_mope.gdshader + scripts/bake_vfx.gd",
+      "output": "web/public/assets/vfx_cleaner_mope.png",
+      "dimensions": [
+        2048,
+        256
+      ],
+      "frameSize": [
+        256,
+        256
+      ],
+      "generator": "Godot 4.7.2 SubViewport OpenGL3",
+      "command": "godot --rendering-driver opengl3 --path \"art/godot-vfx\" --script res://scripts/bake_vfx.gd",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arcade_audio",
+      "source": "web/src/display/AudioEngine.ts",
+      "output": "runtime WebAudio synthesis",
+      "generator": "Procedural WebAudio oscillators & filtered noise",
+      "license": "Original project code (zero external samples)"
+    },
+    {
+      "id": "arena_cryo_base",
+      "source": "art/blender/build_extra_arenas.py -> art/blender/blend/cryo_arena.blend",
+      "output": "web/public/assets/arena_cryo_base.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (160 samples, Blackman-Harris, AgX)",
+      "command": "blender -b --python \"art/blender/build_extra_arenas.py\" -- --cryo",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_cryo_mid",
+      "source": "art/blender/build_extra_arenas.py -> art/blender/blend/cryo_arena.blend",
+      "output": "web/public/assets/arena_cryo_mid.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent (Mid)",
+      "command": "blender -b --python \"art/blender/build_extra_arenas.py\" -- --cryo",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_cryo_fg",
+      "source": "art/blender/build_extra_arenas.py -> art/blender/blend/cryo_arena.blend",
+      "output": "web/public/assets/arena_cryo_fg.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent",
+      "command": "blender -b --python \"art/blender/build_extra_arenas.py\" -- --cryo",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_foundry_base",
+      "source": "art/blender/build_extra_arenas.py -> art/blender/blend/foundry_arena.blend",
+      "output": "web/public/assets/arena_foundry_base.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (160 samples, Blackman-Harris, AgX)",
+      "command": "blender -b --python \"art/blender/build_extra_arenas.py\" -- --foundry",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_foundry_mid",
+      "source": "art/blender/build_extra_arenas.py -> art/blender/blend/foundry_arena.blend",
+      "output": "web/public/assets/arena_foundry_mid.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent (Mid)",
+      "command": "blender -b --python \"art/blender/build_extra_arenas.py\" -- --foundry",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_foundry_fg",
+      "source": "art/blender/build_extra_arenas.py -> art/blender/blend/foundry_arena.blend",
+      "output": "web/public/assets/arena_foundry_fg.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent",
+      "command": "blender -b --python \"art/blender/build_extra_arenas.py\" -- --foundry",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "armored_crate_sheet",
+      "source": "art/blender/build_extra_bots.py -> art/blender/blend/armored_crate_bot.blend",
+      "output": "web/public/assets/armored_crate_sheet.png",
+      "dimensions": [
+        1920,
+        1536
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        4
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_extra_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "hover_drone_sheet",
+      "source": "art/blender/build_extra_bots.py -> art/blender/blend/hover_drone_bot.blend",
+      "output": "web/public/assets/hover_drone_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_extra_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "depot_cat_sheet",
+      "source": "art/blender/build_extra_bots.py -> art/blender/blend/depot_cat_bot.blend",
+      "output": "web/public/assets/depot_cat_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_extra_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "battery_bot_sheet",
+      "source": "art/blender/build_extra_bots.py -> art/blender/blend/battery_bot_bot.blend",
+      "output": "web/public/assets/battery_bot_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_extra_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "boost_double_sheet",
+      "source": "art/blender/build_boosters.py -> art/blender/blend/boost_double_pickup.blend",
+      "output": "web/public/assets/boost_double_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_boosters.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "boost_magnet_sheet",
+      "source": "art/blender/build_boosters.py -> art/blender/blend/boost_magnet_pickup.blend",
+      "output": "web/public/assets/boost_magnet_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_boosters.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "boost_freeze_sheet",
+      "source": "art/blender/build_boosters.py -> art/blender/blend/boost_freeze_pickup.blend",
+      "output": "web/public/assets/boost_freeze_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_boosters.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "mystery_box_sheet",
+      "source": "art/blender/build_boosters.py -> art/blender/blend/mystery_box_pickup.blend",
+      "output": "web/public/assets/mystery_box_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_boosters.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_neon_base",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/neon_arena.blend",
+      "output": "web/public/assets/arena_neon_base.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (160 samples, Blackman-Harris, AgX)",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --neon",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_neon_mid",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/neon_arena.blend",
+      "output": "web/public/assets/arena_neon_mid.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent (Mid)",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --neon",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_neon_fg",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/neon_arena.blend",
+      "output": "web/public/assets/arena_neon_fg.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --neon",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_greenhouse_base",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/greenhouse_arena.blend",
+      "output": "web/public/assets/arena_greenhouse_base.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (160 samples, Blackman-Harris, AgX)",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --greenhouse",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_greenhouse_mid",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/greenhouse_arena.blend",
+      "output": "web/public/assets/arena_greenhouse_mid.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent (Mid)",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --greenhouse",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_greenhouse_fg",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/greenhouse_arena.blend",
+      "output": "web/public/assets/arena_greenhouse_fg.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --greenhouse",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_orbital_base",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/orbital_arena.blend",
+      "output": "web/public/assets/arena_orbital_base.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (160 samples, Blackman-Harris, AgX)",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --orbital",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_orbital_mid",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/orbital_arena.blend",
+      "output": "web/public/assets/arena_orbital_mid.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent (Mid)",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --orbital",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "arena_orbital_fg",
+      "source": "art/blender/build_more_arenas.py -> art/blender/blend/orbital_arena.blend",
+      "output": "web/public/assets/arena_orbital_fg.png",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX Holdout Transparent",
+      "command": "blender -b --python \"art/blender/build_more_arenas.py\" -- --orbital",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "cryo_bot_sheet",
+      "source": "art/blender/build_arena_bots.py -> art/blender/blend/cryo_bot_bot.blend",
+      "output": "web/public/assets/cryo_bot_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_arena_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "forge_bot_sheet",
+      "source": "art/blender/build_arena_bots.py -> art/blender/blend/forge_bot_bot.blend",
+      "output": "web/public/assets/forge_bot_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_arena_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "cyber_orb_sheet",
+      "source": "art/blender/build_arena_bots.py -> art/blender/blend/cyber_orb_bot.blend",
+      "output": "web/public/assets/cyber_orb_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_arena_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "sprout_bot_sheet",
+      "source": "art/blender/build_arena_bots.py -> art/blender/blend/sprout_bot_bot.blend",
+      "output": "web/public/assets/sprout_bot_sheet.png",
+      "dimensions": [
+        1920,
+        1152
+      ],
+      "frameSize": [
+        384,
+        384
+      ],
+      "grid": [
+        5,
+        3
+      ],
+      "generator": "Blender 5.2.4 LTS Cycles OptiX GPU (96 samples, Transparent) + Pillow pack",
+      "command": "blender -b --python \"art/blender/build_arena_bots.py\"",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "depot_fan_sheet",
+      "source": "art/blender/build_polish.py -> art/blender/blend/depot_fan.blend",
+      "output": "web/public/assets/depot_fan_sheet.png",
+      "metadata": "web/public/assets/depot_fan_sheet.json",
+      "dimensions": [
+        1024,
+        768
+      ],
+      "generator": "Blender 5.2.4 Cycles OptiX, 32 samples, AgX; 12 x 256px frames",
+      "command": "blender -b --python art/blender/build_polish.py && python3 art/blender/pack_polish.py",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "depot_beacon_sheet",
+      "source": "art/blender/build_polish.py -> art/blender/blend/depot_beacon.blend",
+      "output": "web/public/assets/depot_beacon_sheet.png",
+      "metadata": "web/public/assets/depot_beacon_sheet.json",
+      "dimensions": [
+        1024,
+        768
+      ],
+      "generator": "Blender 5.2.4 Cycles OptiX, 32 samples, AgX; 12 x 256px frames",
+      "command": "blender -b --python art/blender/build_polish.py && python3 art/blender/pack_polish.py",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "runner_portrait",
+      "source": "art/blender/build_polish.py + art/blender/blend/runner_bot.blend",
+      "output": "web/public/assets/runner_portrait.png",
+      "dimensions": [
+        384,
+        384
+      ],
+      "generator": "Blender 5.2.4 Cycles OptiX, 48 samples, AgX",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "cleaner_portrait",
+      "source": "art/blender/build_polish.py + art/blender/blend/cleaner_bot.blend",
+      "output": "web/public/assets/cleaner_portrait.png",
+      "dimensions": [
+        384,
+        384
+      ],
+      "generator": "Blender 5.2.4 Cycles OptiX, 48 samples, AgX",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "depot_cat_portrait",
+      "source": "art/blender/build_polish.py + art/blender/blend/depot_cat_bot.blend",
+      "output": "web/public/assets/depot_cat_portrait.png",
+      "dimensions": [
+        384,
+        384
+      ],
+      "generator": "Blender 5.2.4 Cycles OptiX, 48 samples, AgX",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    },
+    {
+      "id": "runner_expressive_sheet",
+      "source": "art/blender/build_runner_polish.py + original runner recall atlas",
+      "output": "web/public/assets/runner_expressive_sheet.png",
+      "metadata": "web/public/assets/runner_expressive_sheet.json",
+      "dimensions": [
+        1920,
+        1920
+      ],
+      "generator": "Blender 5.2.4 Cycles OptiX, 48 samples; 12 new travel + 10 preserved recall frames",
+      "command": "blender -b --python art/blender/build_runner_polish.py && python3 art/blender/pack_runner_polish.py",
+      "license": "CC-BY-NC-4.0 (original artwork; third-party components retain their licences)"
+    }
+  ]
+}
