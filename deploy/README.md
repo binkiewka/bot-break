@@ -2,6 +2,10 @@
 
 BOT BREAK is a single non-root Node.js container serving `/display`, `/controller`, `/r/:code`, `/health` and `/ws`. Rooms are in memory: restarting the process resets them. There is no database or migration step.
 
+## Guided installer
+
+For a new Linux installation, use [the GitHub-hosted installer](../docs/INSTALLER.md). It manages its own standalone container, preserves a rollback, and defaults to loopback. Existing manually deployed/Compose instances should keep their current workflow; automatic adoption is intentionally refused.
+
 ## Standalone Docker
 
 From the repository root:

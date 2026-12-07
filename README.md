@@ -49,6 +49,18 @@ Capture provenance and refresh instructions: [docs/screenshots/README.md](docs/s
 
 Motion aiming needs **trusted HTTPS** and browser sensor permission. Plain HTTP supports the trackpad and mouse. Real phone calibration and TV performance depend on the device; see [testing limits](docs/HARDENING.md#remaining-qualification).
 
+## One-line install and deploy (Linux)
+
+With **Docker, Git and curl** already installed and local Docker access:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/binkiewka/bot-break/main/install.sh -o bot-break-install.sh && bash bot-break-install.sh install --yes
+```
+
+Open **http://127.0.0.1:8788/display** on that host. The default binding is loopback-only; it does **not** expose a public site. Use `--bind 0.0.0.0` deliberately for LAN access, or configure your existing HTTPS reverse proxy for phone motion.
+
+The complete script is downloaded before execution. `main` is mutable: inspect/pin it if desired. It builds a tested application commit, preserves installer-managed settings and rollback containers, and checks readiness. It never installs Docker, calls `sudo`, rewrites proxy/firewall settings, or adopts an existing deployment. **[Installer options, updates and rollback](docs/INSTALLER.md)**.
+
 ## Run locally
 
 Requirements: **Node.js 22 or 24+**, **pnpm 10.32.1**. Node 24 is used by the Docker image and CI configuration.

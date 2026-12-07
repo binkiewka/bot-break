@@ -21,6 +21,11 @@ jobs:
       - name: Enable pinned pnpm
         run: corepack enable && corepack prepare pnpm@10.32.1 --activate
       - run: pnpm install --frozen-lockfile
+      - name: Installer syntax and regression checks
+        run: |
+          bash -n install.sh tests/installer-e2e.sh
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+          docker run --rm --network none -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.12.0 -x install.sh scripts/*.sh tests/*.sh
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
