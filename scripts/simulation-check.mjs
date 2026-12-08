@@ -12,7 +12,7 @@ for (const arenaId of Object.keys(ARENA_CONFIGS)) for (const seed of [1, 42, 172
     const parsed = ServerMessageSchema.safeParse({ type: 'snapshot', serverTs: now, matchId: 'probe', phase: sim.getPhase(),
       remainingMs: sim.getRemainingMs(now), wave: sim.getWave(), soloPractice: true, arenaId,
       tournamentStage: 0, tournamentTotalStages: 6, activeEvent: sim.getActiveEvent(now),
-      beltDirectionSign: sim.getBeltDirectionSign(), bots: sim.getBots(), scores: {}, calibrationTarget: sim.getCalibrationTarget() });
+      beltDirectionSign: sim.getBeltDirectionSign(), bots: sim.getBots(), scores: {} });
     assert.ok(parsed.success, `${arenaId}/${seed}/${now}: ${parsed.error}`); snapshots++;
   }
   assert.equal(sim.getPhase(), 'results');

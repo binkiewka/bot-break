@@ -177,13 +177,6 @@ export const PlayerResultSchema = z.object({
 });
 export type PlayerResult = z.infer<typeof PlayerResultSchema>;
 
-export const CalibrationTargetSchema = z.object({
-  x: NormalizedCoordSchema,
-  y: NormalizedCoordSchema,
-  lastTaggedAtMs: z.number().finite().optional(),
-});
-export type CalibrationTarget = z.infer<typeof CalibrationTargetSchema>;
-
 export const BotEntitySchema = z.object({
   id: z.string(),
   type: BotTypeSchema,
@@ -443,7 +436,6 @@ export const SnapshotMsgSchema = z.object({
   beltDirectionSign: z.union([z.literal(1), z.literal(-1)]),
   bots: z.array(BotEntitySchema),
   scores: z.record(z.string(), z.number().int().min(0)),
-  calibrationTarget: CalibrationTargetSchema.optional(),
 });
 
 export const CursorBatchMsgSchema = z.object({

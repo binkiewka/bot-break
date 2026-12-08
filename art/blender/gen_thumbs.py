@@ -5,6 +5,7 @@ from PIL import Image
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+MASTERS_DIR = os.path.join(ROOT_DIR, "art", "masters", "arenas")
 ASSETS_DIR = os.path.join(ROOT_DIR, "web", "public", "assets")
 THUMBS_DIR = os.path.join(ASSETS_DIR, "thumbs")
 os.makedirs(THUMBS_DIR, exist_ok=True)
@@ -27,14 +28,14 @@ ARENAS = [
 
 def main():
     for arena_id, base_f, mid_f, fg_f in ARENAS:
-        base_p = os.path.join(ASSETS_DIR, base_f)
+        base_p = os.path.join(MASTERS_DIR, base_f)
         if not os.path.exists(base_p):
             print(f"SKIP {arena_id}: missing {base_f}")
             continue
         img = Image.open(base_p).convert("RGBA")
         for layer_f in (mid_f, fg_f):
             if layer_f:
-                lp = os.path.join(ASSETS_DIR, layer_f)
+                lp = os.path.join(MASTERS_DIR, layer_f)
                 if os.path.exists(lp):
                     ov = Image.open(lp).convert("RGBA")
                     img = Image.alpha_composite(img, ov)

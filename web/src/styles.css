@@ -1157,12 +1157,12 @@ button[aria-pressed='true'] {
 }
 .arena-picker button::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#09141bf0,#09141b22); }
 .arena-picker button[aria-pressed='true'] { border:2px solid #ffc180; box-shadow:0 0 0 1px #ffc18044; color:#ffe2b5; }
-#bb-arena-depot { background-image:url('/assets/thumbs/depot.webp?v=20261208-photoreal-1'); }
-#bb-arena-cryo { background-image:url('/assets/thumbs/cryo.webp?v=20261208-photoreal-1'); }
-#bb-arena-foundry { background-image:url('/assets/thumbs/foundry.webp?v=20261208-photoreal-1'); }
-#bb-arena-neon { background-image:url('/assets/thumbs/neon.webp?v=20261208-photoreal-1'); }
-#bb-arena-greenhouse { background-image:url('/assets/thumbs/greenhouse.webp?v=20261208-photoreal-1'); }
-#bb-arena-orbital { background-image:url('/assets/thumbs/orbital.webp?v=20261208-photoreal-1'); }
+#bb-arena-depot { background-image:url('/assets/thumbs/depot.webp?v=20261208-webp-1'); }
+#bb-arena-cryo { background-image:url('/assets/thumbs/cryo.webp?v=20261208-webp-1'); }
+#bb-arena-foundry { background-image:url('/assets/thumbs/foundry.webp?v=20261208-webp-1'); }
+#bb-arena-neon { background-image:url('/assets/thumbs/neon.webp?v=20261208-webp-1'); }
+#bb-arena-greenhouse { background-image:url('/assets/thumbs/greenhouse.webp?v=20261208-webp-1'); }
+#bb-arena-orbital { background-image:url('/assets/thumbs/orbital.webp?v=20261208-webp-1'); }
 .pair-drawer { width:240px; border-radius:6px; background:#12232bf5; border-color:#60717a; border-top:4px solid #92e9e0; }
 .qr-frame { flex-wrap:wrap; }
 .pair-drawer .qr-box { width:100px; height:100px; border-radius:3px; }

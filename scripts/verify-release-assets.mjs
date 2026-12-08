@@ -9,7 +9,7 @@ const out = process.env.BOT_BREAK_RELEASE_OUTPUT ?? 'artifacts/live-hardening-20
 const html = fs.readFileSync('web/dist/index.html');
 const hashed = [...html.toString().matchAll(/(?:src|href)="([^\"]+\.(?:js|css)[^\"]*)"/g)].map(m => m[1]);
 const sheets = Object.keys(BOT_CONFIGS).map(type => assetUrl(`/assets/${type === 'runner' ? 'runner_expressive' : type}_sheet.json`));
-const artwork = ['depot_logo.png', 'runner_expressive_sheet.png', 'range_duck_sheet.png', 'arena_base.png', 'arena_carnival_base.png', 'vfx_arena_depot.png', 'vfx_arena_carnival.png', 'runner_portrait.png'].map(name => assetUrl(`/assets/${name}`));
+const artwork = ['depot_logo.png', 'runner_expressive_sheet.png', 'range_duck_sheet.png', 'arena_base.webp', 'arena_carnival_base.webp', 'vfx_arena_depot.png', 'vfx_arena_carnival.png', 'runner_portrait.png'].map(name => assetUrl(`/assets/${name}`));
 const urls = ['/display', '/controller', '/r/TEST', ...hashed, ...sheets, ...artwork];
 const receipts = [];
 for (const [i, url] of urls.entries()) {

@@ -33,7 +33,7 @@ Each arena renders through a **3-layer depth pipeline (`base` + `mid` + `fg`)** 
 - **🎁 Mystery Box (`mystery_box`)** — Rolls one of **Jackpot (`+4`)**, **Rapid Fire (`110 ms` cooldown for `7 s`)**, **Parcel Stampede**, or **Cat Parade**.
 
 ### 12 3D-Rendered Bots & Distractors (16 Total 3D Entities with Boosters)
-Matches run across **Warm-Up** (calibrated bullseye + arena preview targets, toggle Ready) → **3 s Countdown** → **90 s 3-Wave Shift** → **Results**:
+Matches run across **Warm-Up** (arena preview targets, toggle Ready) → **3 s Countdown** → **90 s 3-Wave Shift** → **Results**:
 
 **Targets (Recall / Shoot):**
 - **Runner (`+1`)** — standard orange delivery bot carrying a return parcel.

@@ -216,7 +216,6 @@ const MESSAGES = {
     'disp.createFailedBody': 'The server could not create a room right now. Check your connection and try again.',
     'disp.retryRoom': 'Try Again',
     'disp.newRoom': 'Start New Room',
-    'canvas.testTarget': 'TEST TARGET',
 
     'ctrl.header': 'CONTROLLER',
     'ctrl.connecting': 'Connecting…',
@@ -530,7 +529,6 @@ const MESSAGES = {
     'disp.createFailedBody': 'Serwer nie mógł teraz utworzyć pokoju. Sprawdź połączenie i spróbuj ponownie.',
     'disp.retryRoom': 'Spróbuj ponownie',
     'disp.newRoom': 'Utwórz nowy pokój',
-    'canvas.testTarget': 'CEL TESTOWY',
 
     'ctrl.header': 'KONTROLER',
     'ctrl.connecting': 'Łączenie…',

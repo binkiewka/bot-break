@@ -37,7 +37,7 @@ try {
   const failedContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const failed = await failedContext.newPage(); failed.on('pageerror', error => pageErrors.push(String(error)));
   let block = true;
-  await failed.route('**/assets/arena_base.png*', route => block ? route.abort() : route.continue());
+  await failed.route('**/assets/arena_base.webp*', route => block ? route.abort() : route.continue());
   await failed.goto(`${base}/display?room=${code}&lang=en`);
   await failed.locator('#bb-asset-status').waitFor({ state: 'visible' });
   assert.equal(await failed.locator('#bb-room-code').textContent(), code);

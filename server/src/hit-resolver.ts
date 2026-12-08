@@ -8,7 +8,6 @@ import {
   TAG_COOLDOWN_MS,
   type ArenaId,
   type BotEntity,
-  type CalibrationTarget,
   type MatchPhase,
   type TagResult,
 } from '@bot-break/shared';
@@ -29,13 +28,11 @@ export interface HitEvalInput {
   readonly scoreMultiplier?: number;
   readonly processedCommandIds: Set<string>;
   readonly bots: readonly BotEntity[];
-  readonly calibrationTarget?: CalibrationTarget;
 }
 
 export interface HitEvalOutput {
   readonly result: TagResult;
   readonly targetBot?: BotEntity;
-  readonly hitCalibrationTarget?: boolean;
   readonly cracked?: boolean;
   readonly jamDurationMs?: number;
   readonly pointsDelta: number;
@@ -163,26 +160,7 @@ export function evaluateTagCommand(input: HitEvalInput): HitEvalOutput {
     }
   }
 
-  // 2. Check warm-up calibration bullseye target if present
-  if (isWarmup && input.calibrationTarget) {
-    const dist = aspectCorrectedDistance(
-      input.x,
-      input.y,
-      input.calibrationTarget.x,
-      input.calibrationTarget.y
-    );
-    if (dist <= 0.072) {
-      return {
-        result: 'hit',
-        hitCalibrationTarget: true,
-        pointsDelta: 0,
-        practice: true,
-        countCooldown: true,
-      };
-    }
-  }
-
-  // 3. Check recently recalled/moping bots so racing players get 'taken' (0 penalty, even on Cleaner!)
+  // 2. Check recently recalled/moping bots so racing players get 'taken' (0 penalty, even on Cleaner!)
   for (const bot of ordered) {
     if (bot.state !== 'recalled' && bot.state !== 'moping') continue;
     if (isBotOccluded(bot, arenaId)) continue;

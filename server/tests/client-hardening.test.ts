@@ -125,7 +125,7 @@ describe('Progressive assets and recovery', () => {
     await expect(new ArenaRenderer().loadAssets('depot')).resolves.toBeUndefined();
   });
   it('exposes failed essential assets, avoids snapshot-frequency retries, and recovers', async () => {
-    const requests: string[] = []; const fail = new Set(['/assets/arena_base.png']); mockImages(fail, requests); const renderer = new ArenaRenderer();
+    const requests: string[] = []; const fail = new Set(['/assets/arena_base.webp']); mockImages(fail, requests); const renderer = new ArenaRenderer();
     renderer.setArena('depot'); await new Promise(r => setTimeout(r, 0)); expect(renderer.getLoadError()).not.toBeNull();
     const count = requests.length; renderer.setArena('depot'); await new Promise(r => setTimeout(r, 0)); expect(requests).toHaveLength(count);
     await expect(renderer.retryAssets()).rejects.toThrow(); expect(renderer.getLoadError()).not.toBeNull();
@@ -148,7 +148,7 @@ describe('Progressive assets and recovery', () => {
     expect(renderer.getLoadError()).toBeNull();
 
     // Failed background preload must not break the active arena's error state.
-    fail.add('/assets/arena_foundry_base.png');
+    fail.add('/assets/arena_foundry_base.webp');
     renderer.preloadArena('foundry');
     await new Promise(r => setTimeout(r, 10));
     expect(renderer.isArenaReady('foundry')).toBe(false);

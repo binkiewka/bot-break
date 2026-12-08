@@ -15,7 +15,7 @@ ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 BLEND_DIR = os.path.join(SCRIPT_DIR, "blend")
 TEX_DIR = os.path.join(SCRIPT_DIR, "textures")
 PH_DIR = os.path.join(ROOT_DIR, "art", "polyhaven")
-OUT_ASSETS = os.path.join(ROOT_DIR, "web", "public", "assets")
+OUT_ASSETS = os.path.join(ROOT_DIR, "art", "masters", "arenas")
 
 os.makedirs(BLEND_DIR, exist_ok=True)
 os.makedirs(OUT_ASSETS, exist_ok=True)
@@ -1175,12 +1175,15 @@ def build_holodeck():
     cam_obj = setup_base_camera(scene)
     setup_hdri_world(scene, "moon_lab", strength=0.26, rot_z_deg=45.0, color_tint=(0.24, 0.40, 0.72))
 
-    mat_hull = pk.make_ambientcg_pbr("HoloHull", "MetalPlates006", scale=(0.42, 0.42, 0.42), tint=(0.20, 0.26, 0.40, 1.0), tint_fac=0.78, metallic=0.86, rough_mul=0.56, coat=0.32, bump_strength=0.45)
-    mat_dark = pk.make_ambientcg_pbr("HoloDarkFloor", "Asphalt026C", scale=(0.35, 0.35, 0.35), tint=(0.12, 0.16, 0.26, 1.0), tint_fac=0.82, metallic=0.72, rough_mul=0.34, coat=0.58, coat_roughness=0.04, bump_strength=0.28)
-    mat_titan = pk.make_ambientcg_pbr("HoloTitanium", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.60, 0.66, 0.78, 1.0), tint_fac=0.42, metallic=0.94, rough_mul=0.44, bump_strength=0.24)
-    mat_grate = pk.make_ambientcg_pbr("HoloGrate", "DiamondPlate008C", scale=(0.85, 0.85, 0.85), tint=(0.14, 0.20, 0.34, 1.0), tint_fac=0.92, metallic=0.92, rough_mul=0.50, bump_strength=0.48)
+    mat_hull = pk.make_ambientcg_pbr("HoloHull", "MetalPlates006", scale=(0.42, 0.42, 0.42), tint=(0.15, 0.21, 0.34, 1.0), tint_fac=0.82, metallic=0.80, rough_mul=0.80, coat=0.10, bump_strength=0.45)
+    mat_dark = pk.make_ambientcg_pbr("HoloDarkFloor", "Asphalt026C", scale=(0.35, 0.35, 0.35), tint=(0.10, 0.14, 0.24, 1.0), tint_fac=0.86, metallic=0.65, rough_mul=0.58, coat=0.30, coat_roughness=0.18, bump_strength=0.30)
+    mat_titan = pk.make_ambientcg_pbr("HoloTitanium", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.48, 0.54, 0.66, 1.0), tint_fac=0.48, metallic=0.90, rough_mul=0.62, bump_strength=0.26)
+    mat_grate = pk.make_ambientcg_pbr("HoloGrate", "DiamondPlate008C", scale=(0.85, 0.85, 0.85), tint=(0.12, 0.18, 0.30, 1.0), tint_fac=0.92, metallic=0.90, rough_mul=0.58, bump_strength=0.48)
+    # Vivid perimeter cyan/magenta vs tamed lane-behind horizontal accents so targets pop cleanly!
     mat_cyan = make_principled("HoloCyan", (0.06, 0.88, 1.0, 1.0), emission_color=(0.06, 0.88, 1.0, 1.0), emission_strength=3.6)
-    mat_magenta = make_principled("HoloMagenta", (0.94, 0.24, 0.88, 1.0), emission_color=(0.94, 0.24, 0.88, 1.0), emission_strength=3.2)
+    mat_cyan_soft = make_principled("HoloCyanSoft", (0.05, 0.68, 0.82, 1.0), roughness=0.24, emission_color=(0.06, 0.72, 0.86, 1.0), emission_strength=1.20)
+    mat_magenta = make_principled("HoloMagenta", (0.94, 0.24, 0.88, 1.0), emission_color=(0.94, 0.24, 0.88, 1.0), emission_strength=3.4)
+    mat_magenta_soft = make_principled("HoloMagentaSoft", (0.74, 0.18, 0.70, 1.0), roughness=0.24, emission_color=(0.80, 0.20, 0.76, 1.0), emission_strength=1.50)
     mat_space = make_principled("HoloSpaceSky", (0.003, 0.007, 0.020, 1.0), roughness=0.96)
     mat_star_cool = make_principled("HoloStarCool", (0.85, 0.94, 1.0, 1.0), emission_color=(0.85, 0.94, 1.0, 1.0), emission_strength=6.5)
     mat_star_warm = make_principled("HoloStarWarm", (1.0, 0.88, 0.72, 1.0), emission_color=(1.0, 0.88, 0.72, 1.0), emission_strength=5.5)
@@ -1209,25 +1212,25 @@ def build_holodeck():
     build_uv_panel(cam_obj, "HoloSideWallR", 0.88, 1.02, 0.0, 0.45, 24.2, 0.5, mat_hull, base_col, bevel=0.02)
     build_uv_panel(cam_obj, "HoloUpperBeam", 0.0, 1.0, 0.0, 0.175, 24.1, 0.4, mat_hull, base_col, bevel=0.02)
     build_uv_trim(cam_obj, "ViewportTopTrim", 0.11, 0.89, 0.175, 0.014, 23.75, 0.2, mat_titan, base_col)
-    # Recessed titanium housing around the viewport cyan light bar (no raw clipping!)
+    # Recessed titanium housing around the viewport cyan light bar (tamed center strip, bright outer ribs!)
     build_uv_trim(cam_obj, "ViewportBotHousing", 0.11, 0.89, 0.334, 0.024, 23.82, 0.26, mat_titan, base_col)
-    build_uv_trim(cam_obj, "ViewportBotTrim", 0.12, 0.88, 0.330, 0.010, 23.70, 0.16, mat_cyan, base_col)
+    build_uv_trim(cam_obj, "ViewportBotTrim", 0.12, 0.88, 0.330, 0.010, 23.70, 0.16, mat_cyan_soft, base_col)
 
     for rx in (-8.5, -5.8, 5.8, 8.5):
         add_box(f"BulkRib_{rx}", (0.48, 0.6, 2.8), (rx, 8.2, 1.2), mat_titan, base_col, bevel=0.04)
-        add_box(f"BulkRibAccent_{rx}", (0.07, 0.10, 2.4), (rx, 7.86, 1.2), mat_cyan, base_col, bevel=0)
+        add_box(f"BulkRibAccent_{rx}", (0.07, 0.10, 2.4), (rx, 7.86, 1.2), mat_cyan if abs(rx) > 7.0 else mat_cyan_soft, base_col, bevel=0)
 
     build_uv_panel(cam_obj, "HoloSignFrame", 0.29, 0.71, 0.070, 0.164, 23.75, 0.20, mat_titan, base_col, bevel=0.02)
     build_uv_decal(cam_obj, "HoloSignScreen", 0.30, 0.70, 0.076, 0.158, 23.60, mat_hud_back, base_col)
 
     # MID SEGMENTED ARMOR BARRIER (exact v=0.42..0.60)
     build_uv_panel(cam_obj, "MidHoloBarrier", 0.03, 0.97, 0.42, 0.60, 18.8, 0.34, mat_grate, mid_col)
-    build_uv_trim(cam_obj, "MidHoloEmitter", 0.03, 0.97, 0.42, 0.020, 18.8, 0.42, mat_cyan, mid_col)
+    build_uv_trim(cam_obj, "MidHoloEmitter", 0.03, 0.97, 0.42, 0.020, 18.8, 0.42, mat_cyan_soft, mid_col)
     build_uv_trim(cam_obj, "MidHoloBaseTrim", 0.03, 0.97, 0.59, 0.014, 18.6, 0.38, mat_titan, mid_col)
     for mi in range(5):
         uc = 0.14 + mi * 0.18
         build_uv_panel(cam_obj, f"MidArmorPod_{mi}", uc - 0.065, uc + 0.065, 0.455, 0.565, 18.60, 0.14, mat_titan, mid_col, bevel=0.025)
-        build_uv_trim(cam_obj, f"MidPodCore_{mi}", uc - 0.025, uc + 0.025, 0.51, 0.018, 18.50, 0.10, mat_magenta if mi == 2 else mat_cyan, mid_col)
+        build_uv_trim(cam_obj, f"MidPodCore_{mi}", uc - 0.025, uc + 0.025, 0.51, 0.018, 18.50, 0.10, mat_magenta_soft if mi == 2 else mat_cyan_soft, mid_col)
 
     # FOREGROUND TACTICAL CONSOLE & OVERHEAD SENSOR FRAME (exact v=0.71..1.02)
     build_uv_panel(cam_obj, "FrontConsole", -0.02, 1.02, 0.71, 1.02, 14.8, 0.44, mat_hull, fg_col)
@@ -1241,18 +1244,18 @@ def build_holodeck():
         ep = unproject_uv_at_cam_depth(cam_obj, eu, 0.692, 14.52)
         add_cyl(f"EmitterPod_{etag}", 0.18, 0.28, ep, (0, 0, 0), mat_titan, fg_col, segments=16)
         add_sphere(f"EmitterLens_{etag}", 0.11, ep + Vector((0, 0, 0.15)), (1, 1, 0.7), mat_cyan, fg_col, segments=14, rings=10)
-        add_point_light(scene, f"EmitterPt_{etag}", ep + Vector((0, -0.15, 0.25)), 95.0, (0.08, 0.88, 1.0))
+        add_point_light(scene, f"EmitterPt_{etag}", ep + Vector((0, -0.15, 0.25)), 110.0, (0.08, 0.88, 1.0))
 
     build_uv_panel(cam_obj, "FrontTopFrame", -0.02, 1.02, -0.02, 0.048, 12.8, 0.34, mat_titan, fg_col)
     build_uv_trim(cam_obj, "FrontTopGlow", -0.02, 1.02, 0.048, 0.012, 12.8, 0.38, mat_cyan, fg_col)
 
-    # Subtle cryo-hologram deck haze + shaped dual-tone cyan/magenta softboxes & holo-grid gobo
-    pk.add_volumetric_haze_box(scene, "HoloDeckHaze", (0.0, 11.5, 3.6), (26.0, 8.0, 7.5), density=0.0035, color=(0.55, 0.85, 1.0, 1.0), collection=vol_col)
-    pk.add_shaped_area_light(scene, "HoloKeyL", (-5.5, -5.0, 9.0), (-2, 3.0, 2.0), 760, 4.4, color=(0.56, 0.90, 1.0), spread_deg=58.0)
-    pk.add_shaped_area_light(scene, "HoloKeyR", (5.5, -5.0, 9.0), (2, 3.0, 2.0), 660, 4.4, color=(0.96, 0.58, 1.0), spread_deg=58.0)
-    pk.add_gobo_spot(scene, "HoloGridGobo", (0.0, 1.5, 9.5), (0.0, 5.5, 0.6), 460, spot_deg=68.0, color=(0.30, 0.88, 1.0), gobo_type="WAVE", gobo_scale=8.0, gobo_min=0.25)
+    # Steeper edge-focused overhead softboxes (eliminates mirror-glare patches directly behind mid targets!)
+    pk.add_volumetric_haze_box(scene, "HoloDeckHaze", (0.0, 12.0, 3.6), (26.0, 7.5, 7.5), density=0.0028, color=(0.50, 0.82, 1.0, 1.0), collection=vol_col)
+    pk.add_shaped_area_light(scene, "HoloKeyL", (-6.2, -1.5, 9.4), (-3.8, 2.2, 0.6), 480, 4.6, color=(0.54, 0.88, 1.0), spread_deg=60.0)
+    pk.add_shaped_area_light(scene, "HoloKeyR", (6.2, -1.5, 9.4), (3.8, 2.2, 0.6), 440, 4.6, color=(0.94, 0.56, 1.0), spread_deg=60.0)
+    pk.add_gobo_spot(scene, "HoloGridGobo", (0.0, 1.5, 9.5), (0.0, 5.5, 0.6), 260, spot_deg=68.0, color=(0.28, 0.86, 1.0), gobo_type="WAVE", gobo_scale=8.0, gobo_min=0.25)
 
-    configure_and_render_3layer(scene, base_col, mid_col, fg_col, "holodeck_arena.blend", "arena_holodeck_base.png", "arena_holodeck_mid.png", "arena_holodeck_fg.png", glare_threshold=1.15, glare_strength=0.38, glare_size=0.72)
+    configure_and_render_3layer(scene, base_col, mid_col, fg_col, "holodeck_arena.blend", "arena_holodeck_base.png", "arena_holodeck_mid.png", "arena_holodeck_fg.png", glare_threshold=1.45, glare_strength=0.24, glare_size=0.68)
     print("HOLODECK_ARENA_COMPLETE")
 
 

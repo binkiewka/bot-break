@@ -25,7 +25,7 @@ IMG_DIR = os.path.join(ROOT_DIR, "art", "images")
 BLEND_DIR = os.path.join(SCRIPT_DIR, "blend")
 TEX_DIR = os.path.join(SCRIPT_DIR, "textures")
 PH_DIR = os.path.join(ROOT_DIR, "art", "polyhaven")
-OUT_ASSETS = os.path.join(ROOT_DIR, "web", "public", "assets")
+OUT_ASSETS = os.path.join(ROOT_DIR, "art", "masters", "arenas")
 
 os.makedirs(BLEND_DIR, exist_ok=True)
 os.makedirs(OUT_ASSETS, exist_ok=True)
@@ -1094,21 +1094,26 @@ def build_neon():
     cam_obj, fg_top_y, fg_top_z, fg_bot_y, fg_bot_z = setup_base_camera(scene)
     setup_hdri_world(scene, "moon_lab", strength=0.24, rot_z_deg=40.0, color_tint=(0.30, 0.24, 0.72))
 
-    mat_wall = pk.make_ambientcg_pbr("NeonWall", "MetalPlates006", scale=(0.42, 0.42, 0.42), tint=(0.14, 0.16, 0.30, 1.0), tint_fac=0.84, metallic=0.82, rough_mul=0.52, coat=0.32, bump_strength=0.42)
-    mat_floor = pk.make_ambientcg_pbr("NeonFloor", "Asphalt026C", scale=(0.32, 0.32, 0.32), tint=(0.10, 0.12, 0.22, 1.0), tint_fac=0.86, rough_mul=0.32, coat=0.76, coat_roughness=0.06, bump_strength=0.32)
-    mat_chrome = pk.make_ambientcg_pbr("DarkChrome", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.58, 0.64, 0.78, 1.0), tint_fac=0.42, metallic=0.95, rough_mul=0.36, bump_strength=0.22)
-    mat_rack = pk.make_ambientcg_pbr("ServerRack", "DiamondPlate008C", scale=(0.75, 0.75, 0.75), tint=(0.12, 0.14, 0.22, 1.0), tint_fac=0.88, metallic=0.88, rough_mul=0.52, bump_strength=0.44)
+    mat_wall = pk.make_ambientcg_pbr("NeonWall", "MetalPlates006", scale=(0.42, 0.42, 0.42), tint=(0.12, 0.14, 0.26, 1.0), tint_fac=0.86, metallic=0.80, rough_mul=0.70, coat=0.14, bump_strength=0.42)
+    mat_floor = pk.make_ambientcg_pbr("NeonFloor", "Asphalt026C", scale=(0.32, 0.32, 0.32), tint=(0.08, 0.10, 0.18, 1.0), tint_fac=0.88, rough_mul=0.58, coat=0.34, coat_roughness=0.20, bump_strength=0.34)
+    mat_chrome = pk.make_ambientcg_pbr("DarkChrome", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.48, 0.54, 0.68, 1.0), tint_fac=0.48, metallic=0.92, rough_mul=0.52, bump_strength=0.24)
+    mat_rack = pk.make_ambientcg_pbr("ServerRack", "DiamondPlate008C", scale=(0.75, 0.75, 0.75), tint=(0.11, 0.13, 0.20, 1.0), tint_fac=0.90, metallic=0.88, rough_mul=0.58, bump_strength=0.44)
     mat_belt = pk.make_conveyor_rubber_mat("NeonBelt", tint=(0.05, 0.06, 0.10, 1.0))
-    mat_magenta = make_principled("NeonMagenta", (0.95, 0.14, 0.88, 1.0), roughness=0.14, emission_color=(0.95, 0.14, 0.88, 1.0), emission_strength=4.6)
-    mat_cyan = make_principled("NeonCyan", (0.05, 0.92, 1.0, 1.0), roughness=0.12, emission_color=(0.05, 0.92, 1.0, 1.0), emission_strength=4.8)
-    # Rich deep-violet portal core so concentric neon rings read crisply instead of clipping to flat pastel lavender!
-    mat_portal_core = pk.make_warm_window_mat("QuantumCore", inner_color=(0.42, 0.14, 0.95, 1.0), outer_color=(0.06, 0.02, 0.18, 1.0), emission_strength=1.10, stripe_scale=3.2)
-    mat_task_led = make_principled("NeonTaskLight", (0.86, 0.95, 1.0, 1.0), emission_color=(0.86, 0.95, 1.0, 1.0), emission_strength=4.8)
-    mat_neon_sign = make_image_decal_mat("NeonBaySign", os.path.join(TEX_DIR, "neon_bay_sign.png"), emission_strength=0.45, roughness=0.68)
+    # Vivid perimeter neon (side racks, foreground edge trim) vs tamed center lane-adjacent accents for target contrast
+    mat_magenta = make_principled("NeonMagenta", (0.95, 0.14, 0.88, 1.0), roughness=0.16, emission_color=(0.95, 0.14, 0.88, 1.0), emission_strength=4.2)
+    mat_cyan = make_principled("NeonCyan", (0.05, 0.92, 1.0, 1.0), roughness=0.14, emission_color=(0.05, 0.92, 1.0, 1.0), emission_strength=4.4)
+    mat_magenta_soft = make_principled("NeonMagentaSoft", (0.76, 0.12, 0.72, 1.0), roughness=0.22, emission_color=(0.82, 0.12, 0.78, 1.0), emission_strength=1.55)
+    mat_cyan_soft = make_principled("NeonCyanSoft", (0.05, 0.72, 0.84, 1.0), roughness=0.20, emission_color=(0.06, 0.76, 0.90, 1.0), emission_strength=1.65)
+    mat_magenta_ring = make_principled("NeonMagentaRing", (0.92, 0.14, 0.86, 1.0), roughness=0.18, emission_color=(0.92, 0.14, 0.86, 1.0), emission_strength=2.5)
+    mat_cyan_ring = make_principled("NeonCyanRing", (0.06, 0.88, 1.0, 1.0), roughness=0.16, emission_color=(0.06, 0.88, 1.0, 1.0), emission_strength=2.6)
+    # Deep obsidian-violet portal core so bots on the upper/crossing lanes pop cleanly while outer rings glow!
+    mat_portal_core = pk.make_warm_window_mat("QuantumCore", inner_color=(0.18, 0.06, 0.44, 1.0), outer_color=(0.015, 0.008, 0.04, 1.0), emission_strength=0.42, stripe_scale=3.4)
+    mat_task_led = make_principled("NeonTaskLight", (0.86, 0.95, 1.0, 1.0), emission_color=(0.86, 0.95, 1.0, 1.0), emission_strength=3.2)
+    mat_neon_sign = make_image_decal_mat("NeonBaySign", os.path.join(TEX_DIR, "neon_bay_sign.png"), emission_strength=0.42, roughness=0.68)
 
     add_box("NeonFloor", (32.0, 24.0, 0.4), (0.0, 2.0, -0.2), mat_floor, base_col, bevel=0.0)
-    add_box("NeonGridRear", (26.0, 0.14, 0.02), (0.0, 5.2, 0.01), mat_magenta, base_col, bevel=0.0)
-    add_box("NeonGridMid", (26.0, 0.12, 0.02), (0.0, 1.4, 0.01), mat_cyan, base_col, bevel=0.0)
+    add_box("NeonGridRear", (26.0, 0.12, 0.02), (0.0, 5.2, 0.01), mat_magenta_soft, base_col, bevel=0.0)
+    add_box("NeonGridMid", (26.0, 0.10, 0.02), (0.0, 1.4, 0.01), mat_cyan_soft, base_col, bevel=0.0)
 
     add_box("BackWall", (32.0, 0.6, 11.0), (0.0, 7.6, 5.2), mat_wall, base_col, bevel=0.05)
     add_box("SideWallL", (0.8, 22.0, 11.0), (-11.6, 0.5, 5.2), mat_rack, base_col, bevel=0.05, rot=(0, 0, math.radians(-8)))
@@ -1123,11 +1128,11 @@ def build_neon():
 
     gate_y, gate_z = 6.20, 3.95
     add_torus("QuantumGateOuterFrame", 2.30, 0.28, (0.0, gate_y, gate_z), (math.radians(90), 0, 0), mat_rack, base_col, major_seg=6, minor_seg=12)
-    add_torus("QuantumGateMagentaRing", 2.02, 0.085, (0.0, gate_y - 0.22, gate_z), (math.radians(90), 0, 0), mat_magenta, base_col, major_seg=48)
-    add_torus("QuantumGateCyanRing", 1.54, 0.075, (0.0, gate_y - 0.26, gate_z), (math.radians(90), 0, 0), mat_cyan, base_col, major_seg=40)
-    add_torus("QuantumGateInnerRing", 1.02, 0.055, (0.0, gate_y - 0.18, gate_z), (math.radians(90), 0, 0), mat_magenta, base_col, major_seg=36)
+    add_torus("QuantumGateMagentaRing", 2.02, 0.068, (0.0, gate_y - 0.22, gate_z), (math.radians(90), 0, 0), mat_magenta_ring, base_col, major_seg=48)
+    add_torus("QuantumGateCyanRing", 1.54, 0.058, (0.0, gate_y - 0.26, gate_z), (math.radians(90), 0, 0), mat_cyan_ring, base_col, major_seg=40)
+    add_torus("QuantumGateInnerRing", 1.02, 0.042, (0.0, gate_y - 0.18, gate_z), (math.radians(90), 0, 0), mat_magenta_soft, base_col, major_seg=36)
     add_cyl("QuantumGateField", 1.88, 0.06, (0.0, gate_y + 0.08, gate_z), (math.radians(90), 0, 0), mat_portal_core, base_col, segments=36, bevel=0.01)
-    add_point_light(scene, "QuantumGatePt", (0.0, gate_y - 1.2, gate_z), 300.0, (0.68, 0.24, 1.0), radius=0.5)
+    add_point_light(scene, "QuantumGatePt", (0.0, gate_y - 1.2, gate_z), 115.0, (0.62, 0.22, 0.96), radius=0.65)
 
     # Wall-mounted electrical conduits & steel mounting rails grounding utility boxes cleanly onto rear bulkhead
     for bx_p in (-3.5, 3.5):
@@ -1139,9 +1144,9 @@ def build_neon():
     place_ph_model("LabCrateR", "plastic_crate_02", (6.8, 5.7, 0.0), 0.78, (0, 0, -22), base_col)
 
     # Exact calibrated Neon Lab tracks: Lane 0 flat top + X-crossing diagonal interchange!
-    build_sloped_conveyor(scene, cam_obj, "NeonTopFlat", 0.33, 0.33, 19.6, mat_chrome, mat_belt, mat_magenta, mat_rack, mat_cyan, base_col)
-    build_sloped_conveyor(scene, cam_obj, "NeonDiagLow", 0.48, 0.78, 18.2, mat_chrome, mat_belt, mat_cyan, mat_rack, mat_magenta, base_col)
-    build_sloped_conveyor(scene, cam_obj, "NeonDiagCrossOver", 0.78, 0.48, 15.6, mat_chrome, mat_belt, mat_magenta, mat_rack, mat_cyan, mid_col, with_under_shield=True)
+    build_sloped_conveyor(scene, cam_obj, "NeonTopFlat", 0.33, 0.33, 19.6, mat_chrome, mat_belt, mat_magenta_soft, mat_rack, mat_cyan, base_col)
+    build_sloped_conveyor(scene, cam_obj, "NeonDiagLow", 0.48, 0.78, 18.2, mat_chrome, mat_belt, mat_cyan_soft, mat_rack, mat_magenta, base_col)
+    build_sloped_conveyor(scene, cam_obj, "NeonDiagCrossOver", 0.78, 0.48, 15.6, mat_chrome, mat_belt, mat_magenta_soft, mat_rack, mat_cyan_soft, mid_col, with_under_shield=True)
 
     for lx in [-5.8, 0.0, 5.8]:
         add_box(f"TaskLampHousing_{lx}", (3.4, 0.65, 0.26), (lx, 2.8, 6.9), mat_rack, base_col, bevel=0.03)
@@ -1152,14 +1157,14 @@ def build_neon():
     add_box("FG_BottomChuteLip", (26.0, 0.85, 0.45), (0.0, fg_bot_y, fg_bot_z - 0.18), mat_rack, fg_col, bevel=0.05)
     add_box("FG_BottomChromeTrim", (25.0, 0.30, 0.14), (0.0, fg_bot_y + 0.30, fg_bot_z + 0.02), mat_chrome, fg_col, bevel=0.02)
 
-    # Synthwave lab mist + tight cyan/magenta gridded softboxes + cyber-grid gobo
-    pk.add_volumetric_haze_box(scene, "NeonLabMist", (0.0, 5.2, 3.6), (26.0, 8.0, 7.5), density=0.0045, color=(0.68, 0.46, 1.0, 1.0), anisotropy=0.58, collection=vol_col)
-    pk.add_shaped_area_light(scene, "NeonKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 680.0, 4.0, color=(0.52, 0.88, 1.0), spread_deg=56.0)
-    pk.add_shaped_area_light(scene, "NeonKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 680.0, 4.0, color=(0.98, 0.52, 1.0), spread_deg=56.0)
-    pk.add_shaped_area_light(scene, "NeonFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 220.0, 5.2, color=(0.72, 0.80, 1.0), spread_deg=80.0)
-    pk.add_gobo_spot(scene, "NeonCyberGobo", (0.0, 2.0, 9.6), (0.0, 3.5, 1.0), 460.0, spot_deg=66.0, color=(0.24, 0.90, 1.0), gobo_type="WAVE", gobo_scale=7.5, gobo_min=0.20)
+    # Subtle edge-focused synthwave mist + softer center illumination so bots read cleanly like Depot
+    pk.add_volumetric_haze_box(scene, "NeonLabMist", (0.0, 5.6, 3.6), (26.0, 7.5, 7.5), density=0.0030, color=(0.56, 0.38, 0.92, 1.0), anisotropy=0.52, collection=vol_col)
+    pk.add_shaped_area_light(scene, "NeonKeyL", (-6.2, 1.5, 8.2), (-4.4, 2.2, 1.0), 480.0, 4.6, color=(0.50, 0.88, 1.0), spread_deg=60.0)
+    pk.add_shaped_area_light(scene, "NeonKeyR", (6.2, 1.5, 8.2), (4.4, 2.2, 1.0), 480.0, 4.6, color=(0.98, 0.50, 1.0), spread_deg=60.0)
+    pk.add_shaped_area_light(scene, "NeonFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 185.0, 5.4, color=(0.72, 0.80, 1.0), spread_deg=80.0)
+    pk.add_gobo_spot(scene, "NeonCyberGobo", (0.0, 2.0, 9.6), (0.0, 3.5, 1.0), 280.0, spot_deg=66.0, color=(0.24, 0.90, 1.0), gobo_type="WAVE", gobo_scale=7.5, gobo_min=0.22)
 
-    configure_and_render(scene, base_col, mid_col, fg_col, "neon_arena.blend", "arena_neon_base.png", "arena_neon_mid.png", "arena_neon_fg.png", glare_threshold=1.15, glare_strength=0.40, glare_size=0.74)
+    configure_and_render(scene, base_col, mid_col, fg_col, "neon_arena.blend", "arena_neon_base.png", "arena_neon_mid.png", "arena_neon_fg.png", glare_threshold=1.45, glare_strength=0.24, glare_size=0.68)
     print("NEON_ARENA_COMPLETE")
 
 

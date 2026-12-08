@@ -11,7 +11,6 @@ import {
   type ArenaId,
   type BotEntity,
   type BotType,
-  type CalibrationTarget,
   type PlayerIdentity,
   type StageEvent,
   type ThemeId,
@@ -298,7 +297,6 @@ export class ArenaRenderer {
     cursors: readonly RenderCursor[],
     effects: readonly ActiveVfxEffect[],
     reducedEffects: boolean,
-    calibrationTarget?: CalibrationTarget,
     beltDirectionSign: 1 | -1 = 1,
     activeEvent?: StageEvent
   ): void {
@@ -332,12 +330,7 @@ export class ArenaRenderer {
       this.drawConveyorChevrons(ctx, nowMs, beltDirectionSign, 0);
     }
 
-    // 3. Warm-up calibration bullseye target
-    if (calibrationTarget) {
-      this.drawCalibrationTarget(ctx, calibrationTarget, nowMs);
-    }
-
-    // 4. Split bots/targets by cover depth layer
+    // 3. Split bots/targets by cover depth layer
     const lanes = arenaCfg.lanes;
     const getLayer = (b: BotEntity): number => {
       if (b.depthLayer !== undefined) return b.depthLayer;
@@ -399,47 +392,6 @@ export class ArenaRenderer {
 
     // 10. Player cursors on top
     renderCursors(ctx, cursors, STAGE_WIDTH, STAGE_HEIGHT, reducedEffects);
-  }
-
-  private drawCalibrationTarget(
-    ctx: CanvasRenderingContext2D,
-    target: CalibrationTarget,
-    nowMs: number
-  ): void {
-    const px = target.x * STAGE_WIDTH;
-    const py = target.y * STAGE_HEIGHT;
-    const hitAge =
-      target.lastTaggedAtMs !== undefined ? nowMs - target.lastTaggedAtMs : 9999;
-    const pop = hitAge < 300 ? 1 + (1 - hitAge / 300) * 0.22 : 1;
-
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.scale(pop, pop);
-
-    ctx.beginPath();
-    ctx.arc(0, 0, 62, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(11, 19, 43, 0.85)';
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#00E5FF';
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, 38, 0, Math.PI * 2);
-    ctx.strokeStyle = '#FF6B2B';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, 14, 0, Math.PI * 2);
-    ctx.fillStyle = '#A3FF12';
-    ctx.fill();
-
-    ctx.font = '800 18px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#F4F7FF';
-    ctx.fillText(t('canvas.testTarget'), 0, 86);
-    ctx.restore();
   }
 
   private drawConveyorChevrons(

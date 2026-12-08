@@ -25,7 +25,6 @@ import {
   type ArenaId,
   type BotEntity,
   type BotType,
-  type CalibrationTarget,
   type MatchPhase,
   type PopupSlot,
   type StageEvent,
@@ -75,7 +74,6 @@ export class MatchSimulation {
   private freezeUntilMs = 0;
   private beltDirectionSign: 1 | -1 = 1;
   private nextStageEventAtMs = 0;
-  private calibrationTarget: CalibrationTarget = { x: 0.5, y: 0.58 };
   private readonly slotCooldownUntilMs = new Map<number, number>();
 
   constructor(nowMs: number = Date.now(), seed: number = crypto.randomInt(1, 2_000_000_000)) {
@@ -153,14 +151,6 @@ export class MatchSimulation {
 
   getWaveSeed(): number {
     return this.waveSeed;
-  }
-
-  getCalibrationTarget(): CalibrationTarget | undefined {
-    return this.phase === 'warmup' ? this.calibrationTarget : undefined;
-  }
-
-  touchCalibrationTarget(nowMs: number): void {
-    this.calibrationTarget = { ...this.calibrationTarget, lastTaggedAtMs: nowMs };
   }
 
   startCountdown(nowMs: number, solo: boolean, newSeed?: number): void {

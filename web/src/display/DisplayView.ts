@@ -9,7 +9,6 @@ import {
   type ArenaId,
   type BotEntity,
   type BotType,
-  type CalibrationTarget,
   type CreateRoomResponse,
   type CursorPosition,
   type LetterboxRect,
@@ -90,7 +89,6 @@ export class DisplayView {
   private readonly snapshotBuffer = new SnapshotBuffer();
   private staleConnection = false;
   private wsConnected = false;
-  private calibrationTarget: CalibrationTarget | undefined = undefined;
   private readonly effects: ActiveVfxEffect[] = [];
   private results: PlayerResult[] = [];
   private pendingPairRequests: Array<{
@@ -1133,15 +1131,6 @@ export class DisplayView {
             b.recalledAtMs !== undefined ? b.recalledAtMs - serverOffset : undefined,
         }));
         this.snapshotBuffer.push(this.bots, nowPerf, `${msg.matchId}:${msg.arenaId}`);
-        this.calibrationTarget = msg.calibrationTarget
-          ? {
-              ...msg.calibrationTarget,
-              lastTaggedAtMs:
-                msg.calibrationTarget.lastTaggedAtMs !== undefined
-                  ? msg.calibrationTarget.lastTaggedAtMs - serverOffset
-                  : undefined,
-            }
-          : undefined;
         this.syncPhaseUi();
         break;
       }
@@ -1891,7 +1880,6 @@ export class DisplayView {
         renderCursors,
         this.effects,
         this.reducedEffects,
-        this.calibrationTarget,
         this.beltDirectionSign,
         liveEvent
       );

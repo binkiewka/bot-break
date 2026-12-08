@@ -98,7 +98,6 @@ export interface TagDispatchResult {
   readonly practice: boolean;
   readonly serverTs: number;
   readonly hitBot?: BotEntity;
-  readonly hitCalibrationTarget?: boolean;
 }
 
 export interface RoomManagerOptions {
@@ -685,7 +684,6 @@ export class RoomManager {
       scoreMultiplier,
       processedCommandIds: seat.processedCommandIds,
       bots: room.simulation.getBots(),
-      calibrationTarget: room.simulation.getCalibrationTarget(),
     });
 
     if (evalRes.result !== 'rejected' && evalRes.result !== 'cooldown' && evalRes.result !== 'jammed') {
@@ -712,61 +710,57 @@ export class RoomManager {
     let pointsDelta = 0;
     let boosterLabel: string | undefined;
 
-    if (evalRes.result === 'hit') {
-      if (evalRes.hitCalibrationTarget) {
-        room.simulation.touchCalibrationTarget(nowMs);
-      } else if (evalRes.targetBot) {
-        hitBot = room.simulation.markBotTagged(evalRes.targetBot.id, seatId, nowMs);
-        if (hitBot && !evalRes.practice) {
-          pointsDelta = evalRes.pointsDelta;
-          if (hitBot.type === 'boost_double') {
-            seat.doublePointsUntilMs = nowMs + DOUBLE_POINTS_DURATION_MS;
-            boosterLabel = '★ 2× POINTS (8s)!';
-          } else if (hitBot.type === 'boost_magnet') {
-            const swept = room.simulation.sweepAllRogueTargets(seatId, nowMs);
-            pointsDelta = Math.max(2, swept) * scoreMultiplier;
-            seat.stats.hits += swept;
-            boosterLabel = `🧲 MAGNET SWEEP +${pointsDelta}!`;
-          } else if (hitBot.type === 'boost_freeze') {
-            room.simulation.activateTimeFreeze(nowMs);
-            boosterLabel = '❄ TIME FREEZE (5s)!';
-          } else if (hitBot.type === 'mystery_box') {
-            const outcome = room.simulation.triggerMysterySurprise(nowMs);
-            if (outcome === 'jackpot') {
-              pointsDelta = 4 * scoreMultiplier;
-              boosterLabel = `🎁 JACKPOT +${pointsDelta}!`;
-            } else if (outcome === 'rapid_fire') {
-              seat.rapidFireUntilMs = nowMs + RAPID_FIRE_DURATION_MS;
-              boosterLabel = '⚡ RAPID FIRE (7s)!';
-            } else if (outcome === 'stampede') {
-              boosterLabel = '📦 PARCEL STAMPEDE!';
-            } else {
-              boosterLabel = '🐱 CAT PARADE!';
-            }
+    if (evalRes.result === 'hit' && evalRes.targetBot) {
+      hitBot = room.simulation.markBotTagged(evalRes.targetBot.id, seatId, nowMs);
+      if (hitBot && !evalRes.practice) {
+        pointsDelta = evalRes.pointsDelta;
+        if (hitBot.type === 'boost_double') {
+          seat.doublePointsUntilMs = nowMs + DOUBLE_POINTS_DURATION_MS;
+          boosterLabel = '★ 2× POINTS (8s)!';
+        } else if (hitBot.type === 'boost_magnet') {
+          const swept = room.simulation.sweepAllRogueTargets(seatId, nowMs);
+          pointsDelta = Math.max(2, swept) * scoreMultiplier;
+          seat.stats.hits += swept;
+          boosterLabel = `🧲 MAGNET SWEEP +${pointsDelta}!`;
+        } else if (hitBot.type === 'boost_freeze') {
+          room.simulation.activateTimeFreeze(nowMs);
+          boosterLabel = '❄ TIME FREEZE (5s)!';
+        } else if (hitBot.type === 'mystery_box') {
+          const outcome = room.simulation.triggerMysterySurprise(nowMs);
+          if (outcome === 'jackpot') {
+            pointsDelta = 4 * scoreMultiplier;
+            boosterLabel = `🎁 JACKPOT +${pointsDelta}!`;
+          } else if (outcome === 'rapid_fire') {
+            seat.rapidFireUntilMs = nowMs + RAPID_FIRE_DURATION_MS;
+            boosterLabel = '⚡ RAPID FIRE (7s)!';
+          } else if (outcome === 'stampede') {
+            boosterLabel = '📦 PARCEL STAMPEDE!';
+          } else {
+            boosterLabel = '🐱 CAT PARADE!';
           }
+        }
 
-          seat.score = Math.max(0, seat.score + pointsDelta);
-          if (evalRes.jamDurationMs && evalRes.jamDurationMs > 0) {
-            jammedUntilMs = nowMs + evalRes.jamDurationMs;
-            seat.jammedUntilMs = jammedUntilMs;
-            seat.stats.empHits++;
-          } else if (hitBot.type === 'cleaner' || hitBot.type === 'range_civilian') {
-            seat.stats.cleanerHits++;
-          } else if (hitBot.type === 'depot_cat' || hitBot.type === 'range_mascot') {
-            seat.stats.catHits++;
-          } else if (
-            !evalRes.cracked &&
-            hitBot.type !== 'boost_double' &&
-            hitBot.type !== 'boost_magnet' &&
-            hitBot.type !== 'boost_freeze' &&
-            hitBot.type !== 'mystery_box'
-          ) {
-            seat.stats.hits++;
-            if (hitBot.type === 'gold_return' || hitBot.type === 'range_gold') {
-              seat.stats.goldHits++;
-            } else if (hitBot.type === 'armored_crate' || hitBot.type === 'range_armored') {
-              seat.stats.armoredHits++;
-            }
+        seat.score = Math.max(0, seat.score + pointsDelta);
+        if (evalRes.jamDurationMs && evalRes.jamDurationMs > 0) {
+          jammedUntilMs = nowMs + evalRes.jamDurationMs;
+          seat.jammedUntilMs = jammedUntilMs;
+          seat.stats.empHits++;
+        } else if (hitBot.type === 'cleaner' || hitBot.type === 'range_civilian') {
+          seat.stats.cleanerHits++;
+        } else if (hitBot.type === 'depot_cat' || hitBot.type === 'range_mascot') {
+          seat.stats.catHits++;
+        } else if (
+          !evalRes.cracked &&
+          hitBot.type !== 'boost_double' &&
+          hitBot.type !== 'boost_magnet' &&
+          hitBot.type !== 'boost_freeze' &&
+          hitBot.type !== 'mystery_box'
+        ) {
+          seat.stats.hits++;
+          if (hitBot.type === 'gold_return' || hitBot.type === 'range_gold') {
+            seat.stats.goldHits++;
+          } else if (hitBot.type === 'armored_crate' || hitBot.type === 'range_armored') {
+            seat.stats.armoredHits++;
           }
         }
       }
@@ -790,7 +784,6 @@ export class RoomManager {
       practice: evalRes.practice,
       serverTs: nowMs,
       hitBot,
-      hitCalibrationTarget: evalRes.hitCalibrationTarget,
     };
   }
 

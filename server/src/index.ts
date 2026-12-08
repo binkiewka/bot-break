@@ -340,7 +340,6 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
       beltDirectionSign: room.simulation.getBeltDirectionSign(),
       bots: [...room.simulation.getBots()],
       scores: roomManager.getScoreMap(room),
-      calibrationTarget: room.simulation.getCalibrationTarget(),
     };
   }
 
