@@ -152,6 +152,7 @@ const MESSAGES = {
 
     'disp.startReady': 'Start Match ({count} Ready)',
     'disp.startNeed2': 'Start Match (Need 2 Ready)',
+    'disp.loadingArenaBtn': 'Loading Arena…',
     'disp.soloBtn': 'Solo Practice',
     'disp.tourToggle': '{total}-Shift Tour: {state}',
     'disp.phonesOnlyToggle': 'Phones Only: {state}',
@@ -169,6 +170,7 @@ const MESSAGES = {
     'disp.shiftXComplete': 'Shift {stage}/{total} Complete',
     'disp.tourComplete': '🏆 {total}-Shift Tournament Complete',
     'disp.nextShift': 'Next Shift → {name}',
+    'disp.loadingNextShift': 'Loading {name}…',
     'disp.rematch': 'Rematch',
     'disp.backWarmup': 'Back to Warm-Up',
     'disp.shiftTourRow': 'Shift {score} · Tour {tour}',
@@ -464,6 +466,7 @@ const MESSAGES = {
 
     'disp.startReady': 'Start gry ({count} got.)',
     'disp.startNeed2': 'Start gry (min. 2 got.)',
+    'disp.loadingArenaBtn': 'Ładowanie areny…',
     'disp.soloBtn': 'Trening Solo',
     'disp.tourToggle': 'Turniej 6: {state}',
     'disp.phonesOnlyToggle': 'Tylko tel.: {state}',
@@ -481,6 +484,7 @@ const MESSAGES = {
     'disp.shiftXComplete': 'Etap {stage}/{total} ukończony',
     'disp.tourComplete': '🏆 Turniej {total}-etapowy ukończony',
     'disp.nextShift': 'Następna arena → {name}',
+    'disp.loadingNextShift': 'Ładowanie: {name}…',
     'disp.rematch': 'Rewanż',
     'disp.backWarmup': 'Powrót do rozgrzewki',
     'disp.shiftTourRow': 'Etap {score} · Suma {tour}',

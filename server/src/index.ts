@@ -224,6 +224,8 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
     set.delete(ws);
     if (set.size === 0) {
       roomSockets.delete(roomCode);
+      // Anchor emptyRoomTtlMs to when the last client disconnected so mid-round reconnects get the full grace window.
+      roomManager.touchRoom(roomCode, Date.now());
     }
   }
 
@@ -532,7 +534,12 @@ export function createBotBreakApp(options: BotBreakServerOptions = {}): BotBreak
     app.use(
       express.static(WEB_DIST_DIR, {
         setHeaders: (res, filePath) => {
-          if (filePath.endsWith('.html') || filePath.endsWith('.png') || filePath.endsWith('.json')) {
+          if (
+            filePath.endsWith('.html') ||
+            filePath.endsWith('.png') ||
+            filePath.endsWith('.webp') ||
+            filePath.endsWith('.json')
+          ) {
             res.setHeader('Cache-Control', 'no-cache, must-revalidate');
           } else if (/\.(js|css)$/.test(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

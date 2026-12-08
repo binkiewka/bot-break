@@ -3,9 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { APP_VERSION, ASSET_CACHE_VERSION, ARENA_CONFIGS, assetUrl } from '@bot-break/shared';
 
 describe('Published asset cache version', () => {
-  it('uses the current version on every arena layer', () => {
-    for (const cfg of Object.values(ARENA_CONFIGS)) for (const src of [cfg.baseAsset, cfg.midAsset, cfg.fgAsset]) {
-      if (src) expect(new URL(src, 'https://game.test').searchParams.get('v')).toBe(ASSET_CACHE_VERSION);
+  it('uses the current version on every arena layer and ships lightweight picker thumbnails', () => {
+    for (const cfg of Object.values(ARENA_CONFIGS)) {
+      for (const src of [cfg.thumbAsset, cfg.baseAsset, cfg.midAsset, cfg.fgAsset]) {
+        if (src) expect(new URL(src, 'https://game.test').searchParams.get('v')).toBe(ASSET_CACHE_VERSION);
+      }
+      const thumbPath = new URL(cfg.thumbAsset, 'https://game.test').pathname;
+      expect(thumbPath).toMatch(/^\/assets\/thumbs\/[a-z]+\.webp$/);
+      const diskPath = new URL(`../../web/public${thumbPath}`, import.meta.url);
+      const stat = fs.statSync(diskPath);
+      expect(stat.size).toBeGreaterThan(500);
+      expect(stat.size).toBeLessThan(64 * 1024);
     }
   });
   it('replaces an old version instead of stacking cache keys', () => {

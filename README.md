@@ -133,7 +133,7 @@ pnpm exec playwright install chromium
 node scripts/browser-smoke.mjs
 ```
 
-Current local verification: **67 tests**, **99,288 simulation snapshots** across all 12 arenas, and **11 browser checks**. Browser tests run an isolated loopback server, not the live game. On Linux CI, use `pnpm exec playwright install --with-deps chromium` to install browser system dependencies too.
+Current local verification: **69 tests**, **99,288 simulation snapshots** across all 12 arenas, and **11 browser checks**. Browser tests run an isolated loopback server, not the live game. On Linux CI, use `pnpm exec playwright install --with-deps chromium` to install browser system dependencies too.
 
 CI is configured in [.github/workflows/ci.yml](.github/workflows/ci.yml); hosted results appear in the repository’s **Actions** tab. Details and remaining hardware checks: [docs/HARDENING.md](docs/HARDENING.md).
 
@@ -154,7 +154,7 @@ The baked runtime art is included: **Blender and Godot are not needed to run the
 
 ## Release
 
-**App:** 0.1.3 · **asset cache:** `20261207-popup-1`. Artwork and metadata use versioned URLs; JS/CSS use content-hashed filenames. Existing game tabs need one normal reload after a deployment, not a storage reset.
+**App:** 0.1.4 · **asset cache:** `20261208-thumbs-1`. Artwork and metadata use versioned URLs; JS/CSS use content-hashed filenames. Existing game tabs need one normal reload after a deployment, not a storage reset.
 
 ## Licence
 

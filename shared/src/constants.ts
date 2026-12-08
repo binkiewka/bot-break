@@ -114,6 +114,7 @@ export interface ArenaConfig {
   readonly launchPortStartY?: number;
   readonly speedMultiplier: number;
   readonly maxConcurrentBonus: number;
+  readonly thumbAsset: string;
   readonly baseAsset: string;
   readonly midAsset?: string;
   readonly fgAsset: string;
@@ -149,6 +150,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.24,
     speedMultiplier: 1.0,
     maxConcurrentBonus: 0,
+    thumbAsset: assetUrl('/assets/thumbs/depot.webp'),
     baseAsset: assetUrl('/assets/arena_base.png'),
     fgAsset: assetUrl('/assets/arena_fg.png'),
     chevronColor: 'rgba(255, 107, 43, 0.28)',
@@ -190,6 +192,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.17,
     speedMultiplier: 1.15,
     maxConcurrentBonus: 0,
+    thumbAsset: assetUrl('/assets/thumbs/cryo.webp'),
     baseAsset: assetUrl('/assets/arena_cryo_base.png'),
     midAsset: assetUrl('/assets/arena_cryo_mid.png'),
     fgAsset: assetUrl('/assets/arena_cryo_fg.png'),
@@ -231,6 +234,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     launchPortStartY: 0.58,
     speedMultiplier: 1.08,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/foundry.webp'),
     baseAsset: assetUrl('/assets/arena_foundry_base.png'),
     midAsset: assetUrl('/assets/arena_foundry_mid.png'),
     fgAsset: assetUrl('/assets/arena_foundry_fg.png'),
@@ -282,6 +286,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     launchPortStartY: 0.48,
     speedMultiplier: 1.18,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/neon.webp'),
     baseAsset: assetUrl('/assets/arena_neon_base.png'),
     midAsset: assetUrl('/assets/arena_neon_mid.png'),
     fgAsset: assetUrl('/assets/arena_neon_fg.png'),
@@ -328,6 +333,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.24,
     speedMultiplier: 1.04,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/greenhouse.webp'),
     baseAsset: assetUrl('/assets/arena_greenhouse_base.png'),
     midAsset: assetUrl('/assets/arena_greenhouse_mid.png'),
     fgAsset: assetUrl('/assets/arena_greenhouse_fg.png'),
@@ -378,6 +384,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     launchPortStartY: 0.58,
     speedMultiplier: 1.12,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/orbital.webp'),
     baseAsset: assetUrl('/assets/arena_orbital_base.png'),
     midAsset: assetUrl('/assets/arena_orbital_mid.png'),
     fgAsset: assetUrl('/assets/arena_orbital_fg.png'),
@@ -419,6 +426,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.24,
     speedMultiplier: 1.0,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/carnival.webp'),
     baseAsset: assetUrl('/assets/arena_carnival_base.png'),
     midAsset: assetUrl('/assets/arena_carnival_mid.png'),
     fgAsset: assetUrl('/assets/arena_carnival_fg.png'),
@@ -453,6 +461,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.24,
     speedMultiplier: 1.1,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/saloon.webp'),
     baseAsset: assetUrl('/assets/arena_saloon_base.png'),
     midAsset: assetUrl('/assets/arena_saloon_mid.png'),
     fgAsset: assetUrl('/assets/arena_saloon_fg.png'),
@@ -489,6 +498,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.22,
     speedMultiplier: 1.15,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/tactical.webp'),
     baseAsset: assetUrl('/assets/arena_tactical_base.png'),
     midAsset: assetUrl('/assets/arena_tactical_mid.png'),
     fgAsset: assetUrl('/assets/arena_tactical_fg.png'),
@@ -523,6 +533,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.23,
     speedMultiplier: 1.12,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/haunted.webp'),
     baseAsset: assetUrl('/assets/arena_haunted_base.png'),
     midAsset: assetUrl('/assets/arena_haunted_mid.png'),
     fgAsset: assetUrl('/assets/arena_haunted_fg.png'),
@@ -557,6 +568,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.23,
     speedMultiplier: 1.14,
     maxConcurrentBonus: 1,
+    thumbAsset: assetUrl('/assets/thumbs/pirate.webp'),
     baseAsset: assetUrl('/assets/arena_pirate_base.png'),
     midAsset: assetUrl('/assets/arena_pirate_mid.png'),
     fgAsset: assetUrl('/assets/arena_pirate_fg.png'),
@@ -591,6 +603,7 @@ export const ARENA_CONFIGS: Record<ArenaId, ArenaConfig> = {
     aerialLaneY: 0.21,
     speedMultiplier: 1.2,
     maxConcurrentBonus: 2,
+    thumbAsset: assetUrl('/assets/thumbs/holodeck.webp'),
     baseAsset: assetUrl('/assets/arena_holodeck_base.png'),
     midAsset: assetUrl('/assets/arena_holodeck_mid.png'),
     fgAsset: assetUrl('/assets/arena_holodeck_fg.png'),

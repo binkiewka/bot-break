@@ -303,7 +303,7 @@ describe('Live session capacity, rate limits, and idle expiry', () => {
     const res2 = await fetch(`${httpBase}/api/rooms`, { method: 'POST' });
     expect(res2.status).toBe(201);
 
-    // Active playing rooms are never evicted even if lastActivityAtMs is old.
+    // Active occupied playing rooms are never evicted even if lastActivityAtMs is old.
     const rm = new RoomManager({ idleRoomTtlMs: 1000, emptyRoomTtlMs: 1000 });
     const playingRoom = rm.createRoom(1000);
     rm.joinOrResumeSeat(playingRoom.roomCode, 'mouse', 'mouse', undefined, 1000);
@@ -311,5 +311,33 @@ describe('Live session capacity, rate limits, and idle expiry', () => {
     playingRoom.simulation.step(5000);
     expect(rm.pruneExpiredRooms(100_000, () => true)).toEqual([]);
     expect(rm.getRoom(playingRoom.roomCode)).toBeDefined();
+  });
+
+  it('expires abandoned mid-round rooms after the empty grace window and frees capacity', async () => {
+    const { app, httpBase, connect } = await setup({
+      maxRooms: 1,
+      idleRoomTtlMs: 60_000,
+      emptyRoomTtlMs: 120,
+      cleanupIntervalMs: 30,
+    });
+    const res = await fetch(`${httpBase}/api/rooms`, { method: 'POST' });
+    expect(res.status).toBe(201);
+    const { roomCode, hostToken } = (await res.json()) as { roomCode: string; hostToken: string };
+    const display = await connect();
+    await display.send({ type: 'hello_display', roomCode, hostToken }, 'welcome_display');
+    await display.send({ ...join(roomCode), inputMode: 'mouse' }, 'welcome_seat');
+    await display.send({ type: 'start_match', solo: true }, 'room_state');
+    expect(app.roomManager.getRoom(roomCode)?.simulation.getPhase()).toBe('countdown');
+
+    // Last connection leaves mid-round: room stays alive during emptyRoomTtlMs for reconnects...
+    display.ws.close();
+    await sleep(45);
+    expect(app.roomManager.getRoom(roomCode)).toBeDefined();
+
+    // ...then expires once emptyRoomTtlMs elapses and frees the room slot.
+    await sleep(160);
+    expect(app.roomManager.getRoom(roomCode)).toBeUndefined();
+    const res2 = await fetch(`${httpBase}/api/rooms`, { method: 'POST' });
+    expect(res2.status).toBe(201);
   });
 });

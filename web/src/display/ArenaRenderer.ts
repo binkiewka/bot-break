@@ -77,30 +77,73 @@ export class ArenaRenderer {
   private readonly tintedPulseCache = new Map<string, HTMLCanvasElement>();
   private readonly loadedThemes = new Set<ThemeId>();
   private readonly themePromises = new Map<ThemeId, Promise<void>>();
-  private ready = false;
   private readonly arenaPromises = new Map<ArenaId, Promise<void>>();
   private commonPromise: Promise<void> | null = null;
   private loadError: string | null = null;
+  private readonly readyListeners = new Set<() => void>();
 
-  isArenaReady(): boolean {
-    return this.ready && this.arenas.has(this.currentArenaId) && this.loadedThemes.has(ARENA_CONFIGS[this.currentArenaId].theme);
+  onReadyChange(cb: () => void): () => void {
+    this.readyListeners.add(cb);
+    return () => this.readyListeners.delete(cb);
+  }
+
+  private notifyReadyChange(): void {
+    for (const cb of this.readyListeners) {
+      try {
+        cb();
+      } catch {
+        // ignore listener errors
+      }
+    }
+  }
+
+  isArenaReady(arenaId: ArenaId = this.currentArenaId): boolean {
+    return this.arenas.has(arenaId) && this.loadedThemes.has(ARENA_CONFIGS[arenaId].theme);
   }
 
   getLoadError(): string | null { return this.loadError; }
   async retryAssets(): Promise<void> {
-    try { await this.loadAssets(this.currentArenaId); this.loadError = null; }
-    catch (error) { this.loadError = String(error); throw error; }
+    try {
+      await this.loadAssets(this.currentArenaId);
+      this.loadError = null;
+      this.notifyReadyChange();
+    } catch (error) {
+      this.loadError = String(error);
+      this.notifyReadyChange();
+      throw error;
+    }
   }
 
   private readonly atmosphere = new DepotAtmosphere();
 
   setArena(arenaId: ArenaId): void {
-    if (this.currentArenaId !== arenaId) this.loadError = null;
+    const changed = this.currentArenaId !== arenaId;
+    if (changed) this.loadError = null;
     this.currentArenaId = arenaId;
+    if (changed) this.notifyReadyChange();
     if (this.loadError) return; // A failed request is retried by the user, not at snapshot frequency.
-    void this.loadAssets(arenaId).catch(error => {
-      if (this.currentArenaId === arenaId) this.loadError = String(error);
-    });
+    void this.loadAssets(arenaId)
+      .then(() => {
+        this.notifyReadyChange();
+      })
+      .catch(error => {
+        if (this.currentArenaId === arenaId) {
+          this.loadError = String(error);
+          this.notifyReadyChange();
+        }
+      });
+  }
+
+  /** Preload an upcoming arena (e.g. next tour shift) without switching active arena or surfacing preload errors. */
+  preloadArena(arenaId: ArenaId): void {
+    if (this.isArenaReady(arenaId)) return;
+    void this.loadAssets(arenaId)
+      .then(() => {
+        this.notifyReadyChange();
+      })
+      .catch(() => {
+        // Silent background preload failure: selecting the arena later retries and surfaces errors cleanly.
+      });
   }
 
   private loadImage(src: string): Promise<HTMLImageElement> {
@@ -223,7 +266,6 @@ export class ArenaRenderer {
     }
     if (themeId === 'range') void this.atmosphere.loadRangeVfx();
     await Promise.all([this.ensureThemeLoaded(themeId), this.ensureArenaLoaded(arenaId)]);
-    this.ready = true;
   }
 
   private getTintedPulseSheet(color: string): HTMLCanvasElement | null {

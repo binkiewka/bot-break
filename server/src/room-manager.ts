@@ -192,11 +192,13 @@ export class RoomManager {
   ): string[] {
     const expired: string[] = [];
     for (const [code, room] of this.rooms.entries()) {
-      const phase = room.simulation.getPhase();
-      if (phase === 'countdown' || phase === 'playing') continue;
       const occupied = hasOpenSockets
         ? hasOpenSockets(code)
         : room.seats.some((s) => s.connected);
+      const phase = room.simulation.getPhase();
+      // Keep active rounds alive while at least one client is connected,
+      // but expire abandoned empty rooms after emptyRoomTtlMs regardless of phase.
+      if (occupied && (phase === 'countdown' || phase === 'playing')) continue;
       const ttl = occupied ? this.idleRoomTtlMs : this.emptyRoomTtlMs;
       if (nowMs - room.lastActivityAtMs > ttl) {
         this.rooms.delete(code);

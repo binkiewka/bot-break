@@ -131,6 +131,29 @@ describe('Progressive assets and recovery', () => {
     await expect(renderer.retryAssets()).rejects.toThrow(); expect(renderer.getLoadError()).not.toBeNull();
     fail.clear(); await renderer.retryAssets(); expect(renderer.getLoadError()).toBeNull();
   });
+  it('tracks per-arena readiness, notifies listeners, and preloads upcoming tour arenas silently', async () => {
+    const requests: string[] = []; const fail = new Set<string>(); mockImages(fail, requests);
+    const renderer = new ArenaRenderer(); const onReady = vi.fn(); renderer.onReadyChange(onReady);
+    expect(renderer.isArenaReady('depot')).toBe(false);
+    renderer.setArena('depot');
+    await new Promise(r => setTimeout(r, 10));
+    expect(renderer.isArenaReady('depot')).toBe(true);
+    expect(renderer.isArenaReady('cryo')).toBe(false);
+    expect(onReady).toHaveBeenCalled();
+
+    // Background preload of next tour arena makes it ready without switching active arena.
+    renderer.preloadArena('cryo');
+    await new Promise(r => setTimeout(r, 10));
+    expect(renderer.isArenaReady('cryo')).toBe(true);
+    expect(renderer.getLoadError()).toBeNull();
+
+    // Failed background preload must not break the active arena's error state.
+    fail.add('/assets/arena_foundry_base.png');
+    renderer.preloadArena('foundry');
+    await new Promise(r => setTimeout(r, 10));
+    expect(renderer.isArenaReady('foundry')).toBe(false);
+    expect(renderer.getLoadError()).toBeNull();
+  });
 });
 
  describe('HTTP LAN fallback', () => {

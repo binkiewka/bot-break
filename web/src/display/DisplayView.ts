@@ -219,6 +219,9 @@ export class DisplayView {
       this.renderVoiceUi();
       this.renderScoreHud();
     });
+    this.renderer.onReadyChange(() => {
+      this.syncAssetReadinessUi();
+    });
     this.renderVoiceUi();
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
@@ -452,7 +455,7 @@ export class DisplayView {
               ${THEME_ARENA_ORDER.depot
                 .map(
                   (aid, idx) =>
-                    `<button type="button" id="bb-arena-slot-${idx}" data-arena-id="${aid}" aria-pressed="${aid === 'depot'}" style="background-image:url('${ARENA_CONFIGS[aid].baseAsset}')">${idx + 1} · ${escapeHtml(getArenaText(aid).shortName)}</button>`,
+                    `<button type="button" id="bb-arena-slot-${idx}" data-arena-id="${aid}" aria-pressed="${aid === 'depot'}" style="background-image:url('${ARENA_CONFIGS[aid].thumbAsset}')">${idx + 1} · ${escapeHtml(getArenaText(aid).shortName)}</button>`,
                 )
                 .join('')}
             </div>
@@ -471,7 +474,7 @@ export class DisplayView {
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:0.42rem;">
               <button type="button" id="bb-start-match" class="btn-primary" disabled>${t('disp.startNeed2')}</button>
-              <button type="button" id="bb-solo-btn">${t('disp.soloBtn')}</button>
+              <button type="button" id="bb-solo-btn" disabled>${t('disp.soloBtn')}</button>
               <button type="button" id="bb-tour-toggle" aria-pressed="false" hidden>${t('disp.tourToggle', { total: THEME_ARENA_ORDER.depot.length, state: t('disp.stateOff') })}</button>
               <button type="button" id="bb-phones-only" aria-pressed="false" hidden>${t('disp.phonesOnlyToggle', { state: t('disp.stateOff') })}</button>
               <button
@@ -723,11 +726,13 @@ export class DisplayView {
     });
 
     this.startMatchBtn.addEventListener('click', () => {
+      if (!this.renderer.isArenaReady(this.getWarmupLaunchArenaId())) return;
       this.audio.unlock();
       this.ws.send({ type: 'start_match', solo: false });
     });
 
     this.soloBtn.addEventListener('click', () => {
+      if (!this.renderer.isArenaReady(this.getWarmupLaunchArenaId())) return;
       this.audio.unlock();
       this.ws.send({ type: 'start_match', solo: true });
     });
@@ -779,11 +784,13 @@ export class DisplayView {
     });
 
     this.nextShiftBtn.addEventListener('click', () => {
+      if (this.nextArenaId && !this.renderer.isArenaReady(this.nextArenaId)) return;
       this.audio.unlock();
       this.ws.send({ type: 'next_shift' });
     });
 
     this.rematchBtn.addEventListener('click', () => {
+      if (!this.renderer.isArenaReady(this.getRematchArenaId())) return;
       this.audio.unlock();
       this.ws.send({ type: 'rematch' });
     });
@@ -1068,7 +1075,7 @@ export class DisplayView {
           if (!btn || !aid) continue;
           btn.dataset.arenaId = aid;
           btn.textContent = `${idx + 1} · ${getArenaText(aid).shortName}`;
-          btn.style.backgroundImage = `url('${ARENA_CONFIGS[aid].baseAsset}')`;
+          btn.style.backgroundImage = `url('${ARENA_CONFIGS[aid].thumbAsset}')`;
           btn.setAttribute('aria-pressed', String(msg.arenaId === aid));
         }
         this.mouseBtn.disabled = Boolean(this.localSeatId) || msg.options.phonesOnly;
@@ -1371,6 +1378,55 @@ export class DisplayView {
     }
   }
 
+  private getWarmupLaunchArenaId(): ArenaId {
+    return this.options.tournamentMode
+      ? THEME_ARENA_ORDER[this.options.themeId ?? 'depot'][0]
+      : this.currentArenaId;
+  }
+
+  private getRematchArenaId(): ArenaId {
+    return this.options.tournamentMode
+      ? THEME_ARENA_ORDER[this.options.themeId ?? 'depot'][0]
+      : this.currentArenaId;
+  }
+
+  private syncAssetReadinessUi(): void {
+    if (this.phase === 'warmup') {
+      const launchArenaId = this.getWarmupLaunchArenaId();
+      if (launchArenaId !== this.currentArenaId) {
+        this.renderer.preloadArena(launchArenaId);
+      }
+      const artReady = this.renderer.isArenaReady(launchArenaId);
+      const connected = [...this.seats.values()].filter((s) => s.publicSeat.connected);
+      const readyCount = connected.filter((s) => s.publicSeat.ready).length;
+      this.startMatchBtn.disabled = readyCount < 2 || !artReady;
+      this.startMatchBtn.textContent = !artReady
+        ? t('disp.loadingArenaBtn')
+        : readyCount >= 2
+          ? t('disp.startReady', { count: readyCount })
+          : t('disp.startNeed2');
+      this.soloBtn.disabled = connected.length < 1 || !artReady;
+      this.soloBtn.textContent = !artReady ? t('disp.loadingArenaBtn') : t('disp.soloBtn');
+    } else if (this.phase === 'results') {
+      const isTour = this.tournamentStage > 0;
+      if (isTour && !this.tournamentComplete && this.nextArenaId) {
+        this.renderer.preloadArena(this.nextArenaId);
+        const nextReady = this.renderer.isArenaReady(this.nextArenaId);
+        const nextName = getArenaText(this.nextArenaId).shortName;
+        this.nextShiftBtn.disabled = !nextReady;
+        this.nextShiftBtn.textContent = nextReady
+          ? t('disp.nextShift', { name: nextName })
+          : t('disp.loadingNextShift', { name: nextName });
+      } else {
+        const rematchArenaId = this.getRematchArenaId();
+        this.renderer.preloadArena(rematchArenaId);
+        const rematchReady = this.renderer.isArenaReady(rematchArenaId);
+        this.rematchBtn.disabled = !rematchReady;
+        this.rematchBtn.textContent = rematchReady ? t('disp.rematch') : t('disp.loadingArenaBtn');
+      }
+    }
+  }
+
   private syncPhaseUi(): void {
     const shell = this.root.querySelector<HTMLElement>('.display-shell');
     if (shell) {
@@ -1394,12 +1450,7 @@ export class DisplayView {
         ready: readyCount,
         connected: connected.length,
       });
-      this.startMatchBtn.disabled = readyCount < 2;
-      this.startMatchBtn.textContent =
-        readyCount >= 2
-          ? t('disp.startReady', { count: readyCount })
-          : t('disp.startNeed2');
-      this.soloBtn.disabled = connected.length < 1;
+      this.syncAssetReadinessUi();
       this.lastCountdownShown = -1;
     } else if (this.phase === 'countdown') {
       this.wavePillEl.textContent = t('disp.waveStarting');
@@ -1415,11 +1466,16 @@ export class DisplayView {
         this.lastCountdownShown = 0;
         this.audio.playCountdownBeep(true);
       }
+      const themeOrder = THEME_ARENA_ORDER[this.options.themeId ?? 'depot'];
+      if (this.tournamentStage > 0 && this.wave >= 3 && this.tournamentStage < themeOrder.length) {
+        const upcomingArena = themeOrder[this.tournamentStage];
+        if (upcomingArena) this.renderer.preloadArena(upcomingArena);
+      }
       this.wavePillEl.textContent =
         this.tournamentStage > 0
           ? t('disp.waveTour', {
               stage: this.tournamentStage,
-              total: THEME_ARENA_ORDER[this.options.themeId ?? 'depot'].length,
+              total: themeOrder.length,
               wave: this.wave,
             })
           : this.soloPractice
@@ -1439,6 +1495,7 @@ export class DisplayView {
         ? t('disp.waveSoloDone')
         : t('disp.waveResults');
       this.timerBadgeEl.textContent = '0:00';
+      this.syncAssetReadinessUi();
     }
   }
 
@@ -1528,6 +1585,7 @@ export class DisplayView {
       this.nextShiftBtn.hidden = true;
       this.rematchBtn.hidden = !this.isHost;
     }
+    this.syncAssetReadinessUi();
 
     this.resultsListEl.innerHTML = this.results
       .map((r) => {
