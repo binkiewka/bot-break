@@ -16,6 +16,10 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+import photoreal_kit as pk
+
 ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 IMG_DIR = os.path.join(ROOT_DIR, "art", "images")
 BLEND_DIR = os.path.join(SCRIPT_DIR, "blend")
@@ -193,6 +197,7 @@ def make_ph_pbr(
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Coat Weight"].default_value = coat
     bsdf.inputs["Coat Roughness"].default_value = coat_roughness
+    pk.add_ao_grounding(mat, ao_distance=0.55, ao_darkness=0.38)
     return mat
 
 
@@ -678,43 +683,54 @@ def build_tunnel_hood_at_depth(scene, cam_obj, name_prefix, u_min, u_max, y_belt
     return cx, cy, center_z + tunnel_h * 0.57, span_w
 
 
-def configure_and_render(scene, base_col, mid_col, fg_col, blend_name, out_base, out_mid, out_fg):
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = 80
-    scene.cycles.use_denoising = True
-    scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
-    scene.cycles.filter_width = 1.05
-    scene.render.resolution_x = 1920
-    scene.render.resolution_y = 1080
-    scene.render.resolution_percentage = 100
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGBA"
-    scene.view_settings.view_transform = "AgX"
-    try:
-        scene.view_settings.look = "AgX - Medium High Contrast"
-    except Exception:
-        pass
+def configure_and_render(
+    scene,
+    base_col,
+    mid_col,
+    fg_col,
+    blend_name,
+    out_base,
+    out_mid,
+    out_fg,
+    glare_threshold: float = 1.30,
+    glare_strength: float = 0.28,
+    glare_size: float = 0.66,
+    dof_fstop: float = 7.1,
+    samples: int = 128,
+):
+    pk.apply_cycles_quality(scene, samples=samples)
+    if scene.camera:
+        pk.apply_cinema_dof(scene.camera, focus_distance=17.8, fstop=dof_fstop)
+    pk.setup_fog_glow_compositor(scene, threshold=glare_threshold, strength=glare_strength, size=glare_size)
 
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BLEND_DIR, blend_name))
 
     base_layer = bpy.context.view_layer.layer_collection.children.get("ArenaBase")
     mid_layer = bpy.context.view_layer.layer_collection.children.get("ArenaMid")
     fg_layer = bpy.context.view_layer.layer_collection.children.get("ArenaForeground")
+    vol_col = bpy.data.collections.get("ArenaVolumetrics")
 
     for l in (base_layer, mid_layer, fg_layer):
         if l:
             l.holdout = False
 
-    # Pass 1: Base opaque
+    # Pass 1: Base opaque with optical Fog Glow bloom & atmospheric volumetrics
     base_col.hide_render = False
+    if vol_col:
+        vol_col.hide_render = False
     if mid_col:
         mid_col.hide_render = True
     fg_col.hide_render = True
     scene.render.film_transparent = False
+    scene.render.use_compositing = True
     scene.render.filepath = os.path.join(OUT_ASSETS, out_base)
     bpy.ops.render.render(write_still=True)
 
-    # Pass 2: Mid holdout (optional for 3-layer arenas)
+    # Pass 2 & 3: Transparent holdout passes (compositing & volumetrics disabled for clean alpha)
+    scene.render.use_compositing = False
+    if vol_col:
+        vol_col.hide_render = True
+
     if mid_col and out_mid:
         base_col.hide_render = False
         if base_layer:
@@ -725,7 +741,6 @@ def configure_and_render(scene, base_col, mid_col, fg_col, blend_name, out_base,
         scene.render.filepath = os.path.join(OUT_ASSETS, out_mid)
         bpy.ops.render.render(write_still=True)
 
-    # Pass 3: Foreground holdout
     base_col.hide_render = False
     if mid_col:
         mid_col.hide_render = False
@@ -748,11 +763,13 @@ def make_cols(scene, with_mid=True):
         scene.collection.children.link(mid_col)
     fg_col = bpy.data.collections.new("ArenaForeground")
     scene.collection.children.link(fg_col)
+    vol_col = bpy.data.collections.new("ArenaVolumetrics")
+    scene.collection.children.link(vol_col)
     return base_col, mid_col, fg_col
 
 
 # =========================================================================
-# 1. DISPATCH BAY 01 (`depot`) — Photorealistic Industrial Warehouse
+# 1. DISPATCH BAY 01 (`depot`) — Photorealistic Industrial Warehouse (AmbientCG Concrete/Rubber/Steel + Skylight Gobo)
 # =========================================================================
 def build_depot():
     clear_scene()
@@ -760,21 +777,22 @@ def build_depot():
     scene = bpy.context.scene
     enable_optix_gpu(scene)
     base_col, _, fg_col = make_cols(scene, with_mid=False)
+    vol_col = bpy.data.collections.get("ArenaVolumetrics")
     cam_obj, fg_top_y, fg_top_z, fg_bot_y, fg_bot_z = setup_base_camera(scene)
-    setup_hdri_world(scene, "aircraft_workshop_01", strength=0.28, rot_z_deg=20.0, color_tint=(0.52, 0.68, 0.94))
+    setup_hdri_world(scene, "aircraft_workshop_01", strength=0.30, rot_z_deg=20.0, color_tint=(0.54, 0.70, 0.96))
 
-    mat_wall = make_ph_pbr("DepotWall", "corrugated_iron_02", scale=(0.40, 0.40, 0.40), tint=(0.14, 0.24, 0.42, 1.0), tint_fac=0.84, metallic=0.68, rough_mul=0.82, bump_strength=0.40)
-    mat_frame = make_ph_pbr("DepotFrame", "blue_metal_plate", scale=(0.45, 0.45, 0.45), tint=(0.12, 0.18, 0.30, 1.0), tint_fac=0.80, metallic=0.82, rough_mul=0.62, coat=0.20)
-    mat_floor = make_ph_pbr("DepotEpoxyFloor", "concrete_floor_worn_001", scale=(0.28, 0.28, 0.28), tint=(0.18, 0.22, 0.30, 1.0), tint_fac=0.78, rough_mul=0.58, coat=0.55, coat_roughness=0.06, bump_strength=0.22)
-    mat_steel = make_ph_pbr("DepotSteel", "metal_plate_02", scale=(0.55, 0.55, 0.55), tint=(0.76, 0.80, 0.86, 1.0), tint_fac=0.25, metallic=0.94, rough_mul=0.45, bump_strength=0.16)
-    mat_dark_steel = make_ph_pbr("DepotDarkSteel", "metal_grate_rusty", scale=(0.65, 0.65, 0.65), tint=(0.16, 0.20, 0.28, 1.0), tint_fac=0.86, metallic=0.86, rough_mul=0.65, bump_strength=0.28)
-    mat_belt = make_ph_pbr("DepotBeltRubber", "concrete_floor_worn_001", scale=(0.85, 0.85, 0.85), tint=(0.06, 0.08, 0.11, 1.0), tint_fac=0.92, rough_mul=1.12, bump_strength=0.35)
-    mat_orange = make_ph_pbr("DepotSafetyOrange", "metal_plate_02", scale=(0.6, 0.6, 0.6), tint=(0.95, 0.28, 0.05, 1.0), tint_fac=0.92, metallic=0.25, rough_mul=0.45, coat=0.35, bump_strength=0.12)
-    mat_amber = make_principled("DepotAmber", (1.0, 0.65, 0.08, 1.0), roughness=0.15, emission_color=(1.0, 0.65, 0.08, 1.0), emission_strength=3.6)
-    mat_cyan = make_principled("DepotCyan", (0.12, 0.90, 1.0, 1.0), emission_color=(0.12, 0.90, 1.0, 1.0), emission_strength=3.8)
-    mat_task = make_principled("DepotTaskLight", (0.92, 0.97, 1.0, 1.0), emission_color=(0.90, 0.96, 1.0, 1.0), emission_strength=6.0)
-    mat_showroom = make_principled("ShowroomWarmWall", (0.94, 0.88, 0.76, 1.0), emission_color=(1.0, 0.88, 0.68, 1.0), emission_strength=1.55)
-    mat_glass = make_principled("SecurityGlass", (0.88, 0.96, 1.0, 1.0), roughness=0.015, transmission_weight=0.96, coat_weight=0.45)
+    mat_wall = make_ph_pbr("DepotWall", "corrugated_iron_02", scale=(0.40, 0.40, 0.40), tint=(0.14, 0.24, 0.42, 1.0), tint_fac=0.82, metallic=0.70, rough_mul=0.80, bump_strength=0.42)
+    mat_frame = pk.make_ambientcg_pbr("DepotFrame", "MetalPlates006", scale=(0.42, 0.42, 0.42), tint=(0.13, 0.19, 0.31, 1.0), tint_fac=0.78, metallic=0.82, rough_mul=0.62, coat=0.18, bump_strength=0.38)
+    mat_floor = pk.make_ambientcg_pbr("DepotEpoxyFloor", "Concrete034", scale=(0.28, 0.28, 0.28), tint=(0.18, 0.22, 0.30, 1.0), tint_fac=0.76, rough_mul=0.66, coat=0.42, coat_roughness=0.14, bump_strength=0.32)
+    mat_steel = pk.make_ambientcg_pbr("DepotSteel", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.78, 0.82, 0.88, 1.0), tint_fac=0.22, metallic=0.94, rough_mul=0.44, bump_strength=0.22)
+    mat_dark_steel = pk.make_ambientcg_pbr("DepotDarkSteel", "DiamondPlate008C", scale=(0.68, 0.68, 0.68), tint=(0.16, 0.20, 0.28, 1.0), tint_fac=0.84, metallic=0.88, rough_mul=0.62, bump_strength=0.42)
+    mat_belt = pk.make_conveyor_rubber_mat("DepotBeltRubber", tint=(0.06, 0.08, 0.11, 1.0))
+    mat_orange = pk.make_ambientcg_pbr("DepotSafetyOrange", "Metal046B", scale=(0.6, 0.6, 0.6), tint=(0.95, 0.28, 0.05, 1.0), tint_fac=0.90, metallic=0.28, rough_mul=0.48, coat=0.32, bump_strength=0.18)
+    mat_amber = make_principled("DepotAmber", (1.0, 0.65, 0.08, 1.0), roughness=0.15, emission_color=(1.0, 0.65, 0.08, 1.0), emission_strength=4.2)
+    mat_cyan = make_principled("DepotCyan", (0.12, 0.90, 1.0, 1.0), roughness=0.12, emission_color=(0.12, 0.90, 1.0, 1.0), emission_strength=4.2)
+    mat_task = make_principled("DepotTaskLight", (0.92, 0.97, 1.0, 1.0), emission_color=(0.90, 0.96, 1.0, 1.0), emission_strength=5.2)
+    mat_showroom = make_principled("ShowroomWarmWall", (0.94, 0.88, 0.76, 1.0), emission_color=(1.0, 0.86, 0.62, 1.0), emission_strength=1.65)
+    mat_glass = make_principled("SecurityGlass", (0.88, 0.96, 1.0, 1.0), roughness=0.02, transmission_weight=0.95, coat_weight=0.45)
 
     mat_poster_inc = make_image_decal_mat("PosterIncident", os.path.join(IMG_DIR, "poster_incident.png"), emission_strength=0.06, roughness=0.58)
     mat_poster_cln = make_image_decal_mat("PosterCleaner", os.path.join(IMG_DIR, "poster_cleaner.png"), emission_strength=0.06, roughness=0.58)
@@ -851,19 +869,22 @@ def build_depot():
     add_box("FG_BottomChuteLip", (26.0, 0.85, 0.45), (0.0, fg_bot_y, fg_bot_z - 0.18), mat_frame, fg_col, bevel=0.05)
     add_box("FG_BottomSteelTrim", (25.0, 0.30, 0.14), (0.0, fg_bot_y + 0.30, fg_bot_z + 0.02), mat_steel, fg_col, bevel=0.02)
 
-    add_area_light(scene, "OverheadKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 720.0, 4.2, (0.92, 0.96, 1.0))
-    add_area_light(scene, "OverheadKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 720.0, 4.2, (0.95, 0.97, 1.0))
-    add_area_light(scene, "ShowroomWarmFill", (6.0, 8.6, 3.8), (6.0, 8.2, 1.6), 460.0, 2.2, (1.0, 0.86, 0.66))
-    add_area_light(scene, "FrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 260.0, 5.5, (0.68, 0.82, 1.0))
-    add_point_light(scene, "ChuteGlowL", (-8.5, lane1_y - 0.5, lane1_z + 1.9), 110.0, (1.0, 0.62, 0.16))
-    add_point_light(scene, "ChuteGlowR", (8.5, lane1_y - 0.5, lane1_z + 1.9), 110.0, (1.0, 0.62, 0.16))
+    # Subtle industrial dust haze + Light Painter gridded softboxes & overhead skylight grating gobo
+    pk.add_volumetric_haze_box(scene, "DepotAirHaze", (0.0, 5.2, 4.0), (26.0, 8.0, 7.5), density=0.0032, color=(0.82, 0.90, 1.0, 1.0), collection=vol_col)
+    pk.add_shaped_area_light(scene, "OverheadKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 780.0, 3.8, temperature=5400.0, spread_deg=62.0)
+    pk.add_shaped_area_light(scene, "OverheadKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 780.0, 3.8, temperature=5600.0, spread_deg=62.0)
+    pk.add_shaped_area_light(scene, "ShowroomWarmFill", (6.0, 8.6, 3.8), (6.0, 8.2, 1.6), 500.0, 2.2, temperature=2900.0, spread_deg=75.0)
+    pk.add_shaped_area_light(scene, "FrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 240.0, 5.2, temperature=7200.0, spread_deg=82.0)
+    pk.add_gobo_spot(scene, "DepotSkylightGobo", (0.0, 1.8, 9.6), (0.0, 3.8, 1.2), 540.0, spot_deg=68.0, temperature=5800.0, gobo_type="WAVE", gobo_scale=5.8, gobo_min=0.26)
+    add_point_light(scene, "ChuteGlowL", (-8.5, lane1_y - 0.5, lane1_z + 1.9), 120.0, (1.0, 0.62, 0.16))
+    add_point_light(scene, "ChuteGlowR", (8.5, lane1_y - 0.5, lane1_z + 1.9), 120.0, (1.0, 0.62, 0.16))
 
-    configure_and_render(scene, base_col, None, fg_col, "depot_arena.blend", "arena_base.png", None, "arena_fg.png")
+    configure_and_render(scene, base_col, None, fg_col, "depot_arena.blend", "arena_base.png", None, "arena_fg.png", glare_threshold=1.32, glare_strength=0.26)
     print("DEPOT_ARENA_COMPLETE")
 
 
 # =========================================================================
-# 2. COLD STORAGE BAY (`cryo`) — Frosted Insulated Vault, 3 Tiers & Tunnels
+# 2. COLD STORAGE BAY (`cryo`) — AmbientCG Ice003 & MetalPlates006, Cryo Mist & Caustic Refraction Gobo
 # =========================================================================
 def build_cryo():
     clear_scene()
@@ -871,20 +892,22 @@ def build_cryo():
     scene = bpy.context.scene
     enable_optix_gpu(scene)
     base_col, mid_col, fg_col = make_cols(scene, with_mid=True)
+    vol_col = bpy.data.collections.get("ArenaVolumetrics")
     cam_obj, fg_top_y, fg_top_z, fg_bot_y, fg_bot_z = setup_base_camera(scene)
-    setup_hdri_world(scene, "blue_lagoon_night", strength=0.30, rot_z_deg=25.0, color_tint=(0.32, 0.68, 1.0))
+    setup_hdri_world(scene, "blue_lagoon_night", strength=0.34, rot_z_deg=25.0, color_tint=(0.30, 0.70, 1.0))
 
-    mat_wall = make_ph_pbr("CryoWall", "corrugated_iron_02", scale=(0.45, 0.45, 0.45), tint=(0.16, 0.34, 0.54, 1.0), tint_fac=0.82, metallic=0.72, rough_mul=0.68, coat=0.32, bump_strength=0.36)
-    mat_panel = make_ph_pbr("CryoPanel", "blue_metal_plate", scale=(0.45, 0.45, 0.45), tint=(0.24, 0.44, 0.66, 1.0), tint_fac=0.72, metallic=0.80, rough_mul=0.52, coat=0.45)
-    mat_frost_floor = make_ph_pbr("CryoFloor", "concrete_floor_painted", scale=(0.30, 0.30, 0.30), tint=(0.16, 0.32, 0.48, 1.0), tint_fac=0.76, rough_mul=0.36, coat=0.78, coat_roughness=0.04, bump_strength=0.22)
-    mat_frost_cap = make_ph_pbr("CryoFrostCap", "asphalt_snow", scale=(0.50, 0.50, 0.50), tint=(0.76, 0.92, 1.0, 1.0), tint_fac=0.45, rough_mul=0.85, coat=0.35, bump_strength=0.42)
-    mat_silver = make_ph_pbr("CryoSilver", "metal_plate_02", scale=(0.55, 0.55, 0.55), tint=(0.78, 0.88, 0.98, 1.0), tint_fac=0.32, metallic=0.94, rough_mul=0.38, bump_strength=0.14)
-    mat_dark_steel = make_ph_pbr("CryoDark", "blue_metal_plate", scale=(0.55, 0.55, 0.55), tint=(0.10, 0.18, 0.30, 1.0), tint_fac=0.86, metallic=0.84, rough_mul=0.58)
-    mat_belt = make_ph_pbr("CryoBelt", "concrete_floor_worn_001", scale=(0.85, 0.85, 0.85), tint=(0.06, 0.10, 0.16, 1.0), tint_fac=0.92, rough_mul=1.05, bump_strength=0.32)
-    mat_cyan = make_principled("CryoCyanGlow", (0.06, 0.90, 1.0, 1.0), roughness=0.12, emission_color=(0.06, 0.90, 1.0, 1.0), emission_strength=3.6)
-    mat_ice = make_principled("CryoIceCrystal", (0.62, 0.94, 1.0, 1.0), roughness=0.06, transmission_weight=0.82, coat_weight=0.85, emission_color=(0.24, 0.78, 1.0, 1.0), emission_strength=0.40)
-    mat_trim = make_principled("CryoTrim", (0.12, 0.85, 0.98, 1.0), roughness=0.18, coat_weight=0.5, emission_color=(0.10, 0.82, 0.98, 1.0), emission_strength=0.55)
-    mat_white_led = make_principled("CryoTaskLight", (0.85, 0.98, 1.0, 1.0), emission_color=(0.85, 0.98, 1.0, 1.0), emission_strength=6.0)
+    mat_wall = make_ph_pbr("CryoWall", "corrugated_iron_02", scale=(0.45, 0.45, 0.45), tint=(0.16, 0.34, 0.54, 1.0), tint_fac=0.80, metallic=0.72, rough_mul=0.66, coat=0.34, bump_strength=0.38)
+    mat_panel = pk.make_ambientcg_pbr("CryoPanel", "MetalPlates006", scale=(0.45, 0.45, 0.45), tint=(0.24, 0.46, 0.68, 1.0), tint_fac=0.70, metallic=0.82, rough_mul=0.50, coat=0.45, bump_strength=0.40)
+    mat_frost_floor = pk.make_ambientcg_pbr("CryoFloor", "Ice003", scale=(0.34, 0.34, 0.34), tint=(0.18, 0.38, 0.56, 1.0), tint_fac=0.76, rough_mul=0.34, coat=0.82, coat_roughness=0.06, bump_strength=0.38)
+    mat_frost_cap = pk.make_ambientcg_pbr("CryoFrostCap", "Ice003", scale=(0.55, 0.55, 0.55), tint=(0.76, 0.94, 1.0, 1.0), tint_fac=0.42, rough_mul=0.72, coat=0.45, bump_strength=0.52)
+    mat_silver = pk.make_ambientcg_pbr("CryoSilver", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.80, 0.90, 1.0, 1.0), tint_fac=0.30, metallic=0.94, rough_mul=0.38, bump_strength=0.22)
+    mat_dark_steel = pk.make_ambientcg_pbr("CryoDark", "Metal046B", scale=(0.55, 0.55, 0.55), tint=(0.10, 0.19, 0.32, 1.0), tint_fac=0.84, metallic=0.86, rough_mul=0.56, bump_strength=0.34)
+    mat_belt = pk.make_conveyor_rubber_mat("CryoBelt", tint=(0.06, 0.11, 0.17, 1.0))
+    mat_cyan = make_principled("CryoCyanGlow", (0.06, 0.90, 1.0, 1.0), roughness=0.12, emission_color=(0.06, 0.90, 1.0, 1.0), emission_strength=3.8)
+    mat_vault_glass = pk.make_frosted_glass_mat("CryoVaultGlass", tint=(0.18, 0.72, 0.92, 1.0), frost_scale=8.5)
+    mat_ice = make_principled("CryoIceCrystal", (0.62, 0.94, 1.0, 1.0), roughness=0.06, transmission_weight=0.84, coat_weight=0.85, emission_color=(0.24, 0.78, 1.0, 1.0), emission_strength=0.45)
+    mat_trim = make_principled("CryoTrim", (0.12, 0.85, 0.98, 1.0), roughness=0.18, coat_weight=0.5, emission_color=(0.10, 0.82, 0.98, 1.0), emission_strength=0.65)
+    mat_white_led = make_principled("CryoTaskLight", (0.85, 0.98, 1.0, 1.0), emission_color=(0.85, 0.98, 1.0, 1.0), emission_strength=5.4)
     mat_cryo_sign = make_image_decal_mat("CryoBaySign", os.path.join(TEX_DIR, "cryo_bay_sign.png"), emission_strength=0.22, roughness=0.52)
 
     t0_z, t1_z, t2_z = 2.85, 1.65, 0.52
@@ -908,13 +931,15 @@ def build_cryo():
         add_cyl(f"CoolantCapBot_{px}", 0.36, 0.28, (px, 6.52, 2.65), (0, 0, 0), mat_silver, base_col, segments=24)
         add_point_light(scene, f"CoolantPt_{px}", (px, 5.9, 4.45), 90.0, (0.24, 0.88, 1.0))
 
-    # Center circular armored freezer vault bulkhead + Cryo Bay header sign
-    add_cyl("VaultOuterRing", 1.95, 0.55, (0.0, 7.15, 4.75), (math.radians(90), 0, 0), mat_silver, base_col, segments=36, bevel=0.04)
-    add_cyl("VaultDoorDisc", 1.65, 0.42, (0.0, 7.05, 4.75), (math.radians(90), 0, 0), mat_panel, base_col, segments=36, bevel=0.03)
-    add_cyl("VaultInnerGlow", 1.25, 0.14, (0.0, 6.82, 4.75), (math.radians(90), 0, 0), mat_cyan, base_col, segments=36, bevel=0.01)
-    add_cyl("VaultCenterHub", 0.45, 0.32, (0.0, 6.72, 4.75), (math.radians(90), 0, 0), mat_silver, base_col, segments=24, bevel=0.02)
-    add_box("VaultSpokeH", (1.8, 0.14, 0.16), (0.0, 6.74, 4.75), mat_silver, base_col, bevel=0.02)
-    add_box("VaultSpokeV", (0.16, 0.14, 1.8), (0.0, 6.74, 4.75), mat_silver, base_col, bevel=0.02)
+    # Center circular armored freezer vault bulkhead with frosted refractive cryo-window + backlit turbine blades
+    add_cyl("VaultOuterRing", 1.98, 0.55, (0.0, 7.15, 4.75), (math.radians(90), 0, 0), mat_silver, base_col, segments=36, bevel=0.04)
+    add_cyl("VaultDoorDisc", 1.65, 0.42, (0.0, 7.12, 4.75), (math.radians(90), 0, 0), mat_dark_steel, base_col, segments=36, bevel=0.03)
+    add_torus("VaultGlowRing", 1.32, 0.08, (0.0, 6.96, 4.75), (math.radians(90), 0, 0), mat_cyan, base_col, major_seg=40)
+    add_cyl("VaultFrostPane", 1.38, 0.08, (0.0, 6.86, 4.75), (math.radians(90), 0, 0), mat_vault_glass, base_col, segments=36, bevel=0.01)
+    add_cyl("VaultCenterHub", 0.44, 0.34, (0.0, 6.72, 4.75), (math.radians(90), 0, 0), mat_silver, base_col, segments=24, bevel=0.02)
+    for ang_s in (0, 45, 90, 135):
+        add_box(f"VaultSpoke_{ang_s}", (1.85, 0.14, 0.14), (0.0, 6.76, 4.75), mat_silver, base_col, bevel=0.02, rot=(0, math.radians(ang_s), 0))
+    add_point_light(scene, "VaultBackGlow", (0.0, 6.5, 4.75), 240.0, (0.14, 0.86, 1.0), radius=0.45)
 
     # Frosted chemical drums, cryo utility boxes, and refractive crystal shards at outer flanks
     for side, cx in [("L", -9.4), ("R", 9.4)]:
@@ -943,16 +968,19 @@ def build_cryo():
     add_box("FG_BottomChuteLip", (26.0, 0.85, 0.45), (0.0, fg_bot_y, fg_bot_z - 0.18), mat_dark_steel, fg_col, bevel=0.05)
     add_box("FG_BottomSilverTrim", (25.0, 0.30, 0.14), (0.0, fg_bot_y + 0.30, fg_bot_z + 0.02), mat_silver, fg_col, bevel=0.02)
 
-    add_area_light(scene, "CryoKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 700.0, 4.4, (0.76, 0.94, 1.0))
-    add_area_light(scene, "CryoKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 700.0, 4.4, (0.76, 0.94, 1.0))
-    add_area_light(scene, "CryoFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 260.0, 5.5, (0.64, 0.88, 1.0))
+    # Cold cryogenic mist + Voronoi ice-refraction gobo + shaped softboxes
+    pk.add_volumetric_haze_box(scene, "CryoColdMist", (0.0, 5.2, 3.6), (26.0, 8.5, 7.5), density=0.0052, color=(0.56, 0.90, 1.0, 1.0), anisotropy=0.58, collection=vol_col)
+    pk.add_shaped_area_light(scene, "CryoKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 760.0, 4.0, temperature=9200.0, spread_deg=60.0)
+    pk.add_shaped_area_light(scene, "CryoKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 760.0, 4.0, temperature=8800.0, spread_deg=60.0)
+    pk.add_shaped_area_light(scene, "CryoFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 240.0, 5.2, temperature=7800.0, spread_deg=82.0)
+    pk.add_gobo_spot(scene, "CryoIceCaustic", (0.0, 2.2, 9.4), (0.0, 3.6, 1.0), 580.0, spot_deg=66.0, temperature=9600.0, gobo_type="VORONOI", gobo_scale=5.2, gobo_min=0.22)
 
-    configure_and_render(scene, base_col, mid_col, fg_col, "cryo_arena.blend", "arena_cryo_base.png", "arena_cryo_mid.png", "arena_cryo_fg.png")
+    configure_and_render(scene, base_col, mid_col, fg_col, "cryo_arena.blend", "arena_cryo_base.png", "arena_cryo_mid.png", "arena_cryo_fg.png", glare_threshold=1.22, glare_strength=0.34)
     print("CRYO_ARENA_COMPLETE")
 
 
 # =========================================================================
-# 3. OVERCLOCK FOUNDRY (`foundry`) — Soot Brick, Hammered Brass, Molten Furnaces
+# 3. OVERCLOCK FOUNDRY (`foundry`) — AmbientCG Soot Brick/Rust, Crusted Molten Slag, Detailed Brass Pressure Gauge
 # =========================================================================
 def build_foundry():
     clear_scene()
@@ -960,18 +988,22 @@ def build_foundry():
     scene = bpy.context.scene
     enable_optix_gpu(scene)
     base_col, mid_col, fg_col = make_cols(scene, with_mid=True)
+    vol_col = bpy.data.collections.get("ArenaVolumetrics")
     cam_obj, fg_top_y, fg_top_z, fg_bot_y, fg_bot_z = setup_base_camera(scene)
-    setup_hdri_world(scene, "aarfontein_dusk", strength=0.22, rot_z_deg=70.0, color_tint=(1.0, 0.52, 0.22))
+    setup_hdri_world(scene, "aarfontein_dusk", strength=0.24, rot_z_deg=70.0, color_tint=(1.0, 0.50, 0.20))
 
-    mat_brick = make_ph_pbr("FoundryWall", "dark_brick_wall", scale=(0.42, 0.42, 0.42), tint=(0.34, 0.28, 0.26, 1.0), tint_fac=0.72, rough_mul=1.08, bump_strength=0.48)
-    mat_dark_iron = make_ph_pbr("FoundryIron", "metal_grate_rusty", scale=(0.55, 0.55, 0.55), tint=(0.24, 0.22, 0.24, 1.0), tint_fac=0.84, metallic=0.88, rough_mul=0.66, bump_strength=0.34)
-    mat_floor = make_ph_pbr("FoundryFloor", "concrete_floor_worn_001", scale=(0.30, 0.30, 0.30), tint=(0.18, 0.16, 0.16, 1.0), tint_fac=0.82, rough_mul=0.58, coat=0.42, bump_strength=0.28)
-    mat_brass = make_ph_pbr("FoundryBrass", "metal_plate_02", scale=(0.55, 0.55, 0.55), tint=(0.94, 0.64, 0.22, 1.0), tint_fac=0.88, metallic=0.94, rough_mul=0.44, bump_strength=0.18)
-    mat_belt = make_ph_pbr("FoundryBelt", "concrete_floor_worn_001", scale=(0.85, 0.85, 0.85), tint=(0.07, 0.06, 0.06, 1.0), tint_fac=0.92, rough_mul=1.10, bump_strength=0.34)
-    mat_hazard = make_principled("FoundryHazard", (1.0, 0.54, 0.06, 1.0), roughness=0.25, coat_weight=0.40, emission_color=(1.0, 0.48, 0.04, 1.0), emission_strength=0.35)
-    mat_molten = make_principled("MoltenCore", (1.0, 0.34, 0.04, 1.0), roughness=0.12, emission_color=(1.0, 0.36, 0.04, 1.0), emission_strength=5.2)
+    mat_brick = pk.make_ambientcg_pbr("FoundryWall", "Bricks075A", scale=(0.42, 0.42, 0.42), tint=(0.36, 0.28, 0.24, 1.0), tint_fac=0.72, rough_mul=1.08, bump_strength=0.58)
+    mat_dark_iron = pk.make_ambientcg_pbr("FoundryIron", "Rust004", scale=(0.48, 0.48, 0.48), tint=(0.24, 0.20, 0.20, 1.0), tint_fac=0.80, metallic=0.88, rough_mul=0.64, bump_strength=0.46)
+    mat_floor = pk.make_ambientcg_pbr("FoundryFloor", "Concrete034", scale=(0.30, 0.30, 0.30), tint=(0.11, 0.09, 0.085, 1.0), tint_fac=0.86, rough_mul=0.68, coat=0.34, coat_roughness=0.14, bump_strength=0.38)
+    mat_brass = pk.make_ambientcg_pbr("FoundryBrass", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.94, 0.64, 0.22, 1.0), tint_fac=0.86, metallic=0.94, rough_mul=0.42, bump_strength=0.24)
+    mat_belt = pk.make_conveyor_rubber_mat("FoundryBelt", tint=(0.08, 0.06, 0.05, 1.0))
+    mat_hazard = make_principled("FoundryHazard", (1.0, 0.54, 0.06, 1.0), roughness=0.25, coat_weight=0.40, emission_color=(1.0, 0.48, 0.04, 1.0), emission_strength=0.40)
+    # Real cracked basalt slag with glowing molten fissures (no more flat blown-out white hockey pucks!)
+    mat_molten = pk.make_molten_slag_mat("MoltenCore", scale=6.2, emission_strength=6.8)
+    mat_furnace_fire = pk.make_molten_slag_mat("FurnaceFirebox", scale=4.8, emission_strength=7.4)
+    mat_dial_face = pk.make_warm_window_mat("FoundryDialFace", inner_color=(0.98, 0.80, 0.46, 1.0), outer_color=(0.42, 0.24, 0.08, 1.0), emission_strength=1.15, stripe_scale=6.0)
     mat_amber = make_principled("FoundryBeacon", (1.0, 0.70, 0.12, 1.0), emission_color=(1.0, 0.70, 0.12, 1.0), emission_strength=3.8)
-    mat_warm_light = make_principled("FoundryTaskLight", (1.0, 0.88, 0.70, 1.0), emission_color=(1.0, 0.86, 0.66, 1.0), emission_strength=5.5)
+    mat_warm_light = make_principled("FoundryTaskLight", (1.0, 0.88, 0.70, 1.0), emission_color=(1.0, 0.86, 0.66, 1.0), emission_strength=4.8)
     mat_foundry_sign = make_image_decal_mat("FoundryBaySign", os.path.join(TEX_DIR, "foundry_bay_sign.png"), emission_strength=0.22, roughness=0.58)
     mat_haz = make_image_decal_mat("FoundryHazStripe", os.path.join(TEX_DIR, "tactical_hazard.png"), emission_strength=0.05, roughness=0.56)
 
@@ -988,16 +1020,24 @@ def build_foundry():
         add_cyl(f"BrassPipe_{px}", 0.22, 9.6, (px + 0.52, 6.65, 4.8), (0, 0, 0), mat_brass, base_col, segments=20, bevel=0.01)
 
     for fx in [-5.6, 5.6]:
-        add_box(f"FurnaceFrame_{fx}", (3.4, 0.45, 3.1), (fx, 7.15, 3.6), mat_dark_iron, base_col, bevel=0.05)
-        add_box(f"FurnaceGlow_{fx}", (2.7, 0.14, 2.4), (fx, 6.89, 3.6), mat_molten, base_col, bevel=0.02)
+        add_box(f"FurnaceFrame_{fx}", (3.4, 0.48, 3.1), (fx, 7.15, 3.6), mat_dark_iron, base_col, bevel=0.05)
+        add_box(f"FurnaceGlow_{fx}", (2.7, 0.14, 2.4), (fx, 6.94, 3.6), mat_furnace_fire, base_col, bevel=0.02)
         for bx in [-0.95, -0.32, 0.32, 0.95]:
             add_box(f"FurnaceBar_{fx}_{bx}", (0.14, 0.16, 2.55), (fx + bx, 6.76, 3.6), mat_dark_iron, base_col, bevel=0.02)
         add_box(f"FurnaceBrassTrim_{fx}", (3.55, 0.24, 0.22), (fx, 6.82, 5.15), mat_brass, base_col, bevel=0.02)
-        add_point_light(scene, f"FurnaceFirePt_{fx}", (fx, 5.8, 3.4), 380.0, (1.0, 0.42, 0.10), radius=0.45)
+        add_point_light(scene, f"FurnaceFirePt_{fx}", (fx, 5.8, 3.4), 420.0, (1.0, 0.40, 0.08), radius=0.45)
 
+    # Riveted brass boiler tank + recessed industrial pressure gauge (bezel, tick marks, center cap, dial face)
     add_cyl("BoilerTank", 1.15, 3.6, (0.0, 6.85, 3.55), (0, 0, 0), mat_brass, base_col, segments=32, bevel=0.04)
-    add_cyl("BoilerDial", 0.58, 0.18, (0.0, 5.65, 3.85), (math.radians(90), 0, 0), mat_amber, base_col, segments=24, bevel=0.01)
-    add_box("BoilerNeedle", (0.10, 0.10, 0.42), (0.10, 5.54, 3.92), mat_dark_iron, base_col, bevel=0.01, rot=(0, math.radians(-32), 0))
+    add_torus("BoilerDialBezel", 0.60, 0.075, (0.0, 5.62, 3.85), (math.radians(90), 0, 0), mat_dark_iron, base_col, major_seg=32)
+    add_cyl("BoilerDial", 0.56, 0.14, (0.0, 5.68, 3.85), (math.radians(90), 0, 0), mat_dial_face, base_col, segments=28, bevel=0.01)
+    for ti in range(8):
+        tang = math.radians(-135 + ti * 38.5)
+        tx_t = math.sin(tang) * 0.44
+        tz_t = math.cos(tang) * 0.44
+        add_cyl(f"BoilerTick_{ti}", 0.032, 0.06, (tx_t, 5.58, 3.85 + tz_t), (math.radians(90), 0, 0), mat_dark_iron, base_col, segments=10, bevel=0.005)
+    add_cyl("BoilerCapNut", 0.09, 0.12, (0.0, 5.55, 3.85), (math.radians(90), 0, 0), mat_brass, base_col, segments=16, bevel=0.01)
+    add_box("BoilerNeedle", (0.065, 0.08, 0.44), (0.11, 5.56, 3.94), mat_dark_iron, base_col, bevel=0.01, rot=(0, math.radians(-36), 0))
 
     # Real weathered iron drums & industrial tool chest along back foundry wall
     place_ph_model("FoundryDrumL", "Barrel_01", (-7.1, 5.9, 0.0), 1.32, (0, 0, 35), base_col)
@@ -1030,16 +1070,19 @@ def build_foundry():
     add_box("FG_BottomChuteLip", (26.0, 0.85, 0.45), (0.0, fg_bot_y, fg_bot_z - 0.18), mat_dark_iron, fg_col, bevel=0.05)
     add_box("FG_BottomBrassTrim", (25.0, 0.30, 0.14), (0.0, fg_bot_y + 0.30, fg_bot_z + 0.02), mat_brass, fg_col, bevel=0.02)
 
-    add_area_light(scene, "FoundryKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 680.0, 4.4, (1.0, 0.86, 0.70))
-    add_area_light(scene, "FoundryKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 680.0, 4.4, (1.0, 0.86, 0.70))
-    add_area_light(scene, "FoundryFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 240.0, 5.5, (0.80, 0.72, 0.68))
+    # Foundry ember smoke haze + raking warm industrial softboxes & grate gobo
+    pk.add_volumetric_haze_box(scene, "FoundrySmokeHaze", (0.0, 5.5, 3.6), (26.0, 8.5, 7.5), density=0.0048, color=(1.0, 0.64, 0.38, 1.0), anisotropy=0.58, collection=vol_col)
+    pk.add_shaped_area_light(scene, "FoundryKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 740.0, 4.0, temperature=3200.0, spread_deg=60.0)
+    pk.add_shaped_area_light(scene, "FoundryKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 740.0, 4.0, temperature=3400.0, spread_deg=60.0)
+    pk.add_shaped_area_light(scene, "FoundryFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 220.0, 5.2, temperature=5200.0, spread_deg=82.0)
+    pk.add_gobo_spot(scene, "FoundryGrateGobo", (0.0, 2.0, 9.6), (0.0, 3.8, 1.0), 560.0, spot_deg=68.0, temperature=3100.0, gobo_type="WAVE", gobo_scale=5.4, gobo_min=0.22)
 
-    configure_and_render(scene, base_col, mid_col, fg_col, "foundry_arena.blend", "arena_foundry_base.png", "arena_foundry_mid.png", "arena_foundry_fg.png")
+    configure_and_render(scene, base_col, mid_col, fg_col, "foundry_arena.blend", "arena_foundry_base.png", "arena_foundry_mid.png", "arena_foundry_fg.png", glare_threshold=1.18, glare_strength=0.38, glare_size=0.74)
     print("FOUNDRY_ARENA_COMPLETE")
 
 
 # =========================================================================
-# 4. CYBER NEON LAB (`neon`) — Glossy Cyber Tile, Brushed Titanium, Quantum Gate
+# 4. CYBER NEON LAB (`neon`) — AmbientCG MetalPlates006 & Wet Cyber Asphalt, Layered Quantum Gate & Fog Glow
 # =========================================================================
 def build_neon():
     clear_scene()
@@ -1047,18 +1090,20 @@ def build_neon():
     scene = bpy.context.scene
     enable_optix_gpu(scene)
     base_col, mid_col, fg_col = make_cols(scene, with_mid=True)
+    vol_col = bpy.data.collections.get("ArenaVolumetrics")
     cam_obj, fg_top_y, fg_top_z, fg_bot_y, fg_bot_z = setup_base_camera(scene)
-    setup_hdri_world(scene, "moon_lab", strength=0.22, rot_z_deg=40.0, color_tint=(0.30, 0.24, 0.68))
+    setup_hdri_world(scene, "moon_lab", strength=0.24, rot_z_deg=40.0, color_tint=(0.30, 0.24, 0.72))
 
-    mat_wall = make_ph_pbr("NeonWall", "blue_metal_plate", scale=(0.42, 0.42, 0.42), tint=(0.14, 0.16, 0.30, 1.0), tint_fac=0.86, metallic=0.80, rough_mul=0.52, coat=0.35)
-    mat_floor = make_ph_pbr("NeonFloor", "concrete_tiles_02", scale=(0.30, 0.30, 0.30), tint=(0.10, 0.12, 0.22, 1.0), tint_fac=0.88, rough_mul=0.28, coat=0.85, coat_roughness=0.03, bump_strength=0.18)
-    mat_chrome = make_ph_pbr("DarkChrome", "metal_plate_02", scale=(0.55, 0.55, 0.55), tint=(0.56, 0.62, 0.76, 1.0), tint_fac=0.45, metallic=0.95, rough_mul=0.36, bump_strength=0.14)
-    mat_rack = make_ph_pbr("ServerRack", "metal_grate_rusty", scale=(0.75, 0.75, 0.75), tint=(0.12, 0.14, 0.22, 1.0), tint_fac=0.90, metallic=0.88, rough_mul=0.52, bump_strength=0.30)
-    mat_belt = make_ph_pbr("NeonBelt", "concrete_floor_worn_001", scale=(0.85, 0.85, 0.85), tint=(0.05, 0.06, 0.10, 1.0), tint_fac=0.92, rough_mul=0.95, bump_strength=0.28)
-    mat_magenta = make_principled("NeonMagenta", (0.95, 0.14, 0.88, 1.0), roughness=0.14, emission_color=(0.95, 0.14, 0.88, 1.0), emission_strength=4.2)
-    mat_cyan = make_principled("NeonCyan", (0.05, 0.92, 1.0, 1.0), roughness=0.12, emission_color=(0.05, 0.92, 1.0, 1.0), emission_strength=4.4)
-    mat_portal_core = make_principled("QuantumCore", (0.28, 0.10, 0.68, 1.0), roughness=0.08, transmission_weight=0.55, emission_color=(0.46, 0.16, 1.0, 1.0), emission_strength=1.85)
-    mat_task_led = make_principled("NeonTaskLight", (0.86, 0.95, 1.0, 1.0), emission_color=(0.86, 0.95, 1.0, 1.0), emission_strength=5.4)
+    mat_wall = pk.make_ambientcg_pbr("NeonWall", "MetalPlates006", scale=(0.42, 0.42, 0.42), tint=(0.14, 0.16, 0.30, 1.0), tint_fac=0.84, metallic=0.82, rough_mul=0.52, coat=0.32, bump_strength=0.42)
+    mat_floor = pk.make_ambientcg_pbr("NeonFloor", "Asphalt026C", scale=(0.32, 0.32, 0.32), tint=(0.10, 0.12, 0.22, 1.0), tint_fac=0.86, rough_mul=0.32, coat=0.76, coat_roughness=0.06, bump_strength=0.32)
+    mat_chrome = pk.make_ambientcg_pbr("DarkChrome", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.58, 0.64, 0.78, 1.0), tint_fac=0.42, metallic=0.95, rough_mul=0.36, bump_strength=0.22)
+    mat_rack = pk.make_ambientcg_pbr("ServerRack", "DiamondPlate008C", scale=(0.75, 0.75, 0.75), tint=(0.12, 0.14, 0.22, 1.0), tint_fac=0.88, metallic=0.88, rough_mul=0.52, bump_strength=0.44)
+    mat_belt = pk.make_conveyor_rubber_mat("NeonBelt", tint=(0.05, 0.06, 0.10, 1.0))
+    mat_magenta = make_principled("NeonMagenta", (0.95, 0.14, 0.88, 1.0), roughness=0.14, emission_color=(0.95, 0.14, 0.88, 1.0), emission_strength=4.6)
+    mat_cyan = make_principled("NeonCyan", (0.05, 0.92, 1.0, 1.0), roughness=0.12, emission_color=(0.05, 0.92, 1.0, 1.0), emission_strength=4.8)
+    # Rich deep-violet portal core so concentric neon rings read crisply instead of clipping to flat pastel lavender!
+    mat_portal_core = pk.make_warm_window_mat("QuantumCore", inner_color=(0.42, 0.14, 0.95, 1.0), outer_color=(0.06, 0.02, 0.18, 1.0), emission_strength=1.10, stripe_scale=3.2)
+    mat_task_led = make_principled("NeonTaskLight", (0.86, 0.95, 1.0, 1.0), emission_color=(0.86, 0.95, 1.0, 1.0), emission_strength=4.8)
     mat_neon_sign = make_image_decal_mat("NeonBaySign", os.path.join(TEX_DIR, "neon_bay_sign.png"), emission_strength=0.45, roughness=0.68)
 
     add_box("NeonFloor", (32.0, 24.0, 0.4), (0.0, 2.0, -0.2), mat_floor, base_col, bevel=0.0)
@@ -1078,13 +1123,18 @@ def build_neon():
 
     gate_y, gate_z = 6.20, 3.95
     add_torus("QuantumGateOuterFrame", 2.30, 0.28, (0.0, gate_y, gate_z), (math.radians(90), 0, 0), mat_rack, base_col, major_seg=6, minor_seg=12)
-    add_torus("QuantumGateMagentaRing", 2.02, 0.09, (0.0, gate_y - 0.22, gate_z), (math.radians(90), 0, 0), mat_magenta, base_col, major_seg=48)
-    add_torus("QuantumGateCyanRing", 1.56, 0.08, (0.0, gate_y - 0.26, gate_z), (math.radians(90), 0, 0), mat_cyan, base_col, major_seg=40)
-    add_cyl("QuantumGateField", 1.88, 0.06, (0.0, gate_y + 0.05, gate_z), (math.radians(90), 0, 0), mat_portal_core, base_col, segments=36, bevel=0.01)
-    add_point_light(scene, "QuantumGatePt", (0.0, gate_y - 1.2, gate_z), 360.0, (0.68, 0.24, 1.0), radius=0.5)
+    add_torus("QuantumGateMagentaRing", 2.02, 0.085, (0.0, gate_y - 0.22, gate_z), (math.radians(90), 0, 0), mat_magenta, base_col, major_seg=48)
+    add_torus("QuantumGateCyanRing", 1.54, 0.075, (0.0, gate_y - 0.26, gate_z), (math.radians(90), 0, 0), mat_cyan, base_col, major_seg=40)
+    add_torus("QuantumGateInnerRing", 1.02, 0.055, (0.0, gate_y - 0.18, gate_z), (math.radians(90), 0, 0), mat_magenta, base_col, major_seg=36)
+    add_cyl("QuantumGateField", 1.88, 0.06, (0.0, gate_y + 0.08, gate_z), (math.radians(90), 0, 0), mat_portal_core, base_col, segments=36, bevel=0.01)
+    add_point_light(scene, "QuantumGatePt", (0.0, gate_y - 1.2, gate_z), 300.0, (0.68, 0.24, 1.0), radius=0.5)
 
-    place_ph_model("LabPowerL", "power_box_01", (-3.5, 6.45, 2.6), 1.35, (0, 0, 0), base_col)
-    place_ph_model("LabPowerR", "utility_box_01", (3.5, 6.45, 2.7), 1.30, (0, 0, 0), base_col)
+    # Wall-mounted electrical conduits & steel mounting rails grounding utility boxes cleanly onto rear bulkhead
+    for bx_p in (-3.5, 3.5):
+        add_box(f"ConduitRail_{bx_p}", (0.85, 0.16, 4.4), (bx_p, 7.18, 2.2), mat_rack, base_col, bevel=0.02)
+        add_cyl(f"ConduitPipe_{bx_p}", 0.055, 6.2, (bx_p, 7.05, 3.1), (0, 0, 0), mat_chrome, base_col, segments=12, bevel=0.005)
+    place_ph_model("LabPowerL", "power_box_01", (-3.5, 6.72, 2.85), 1.28, (0, 0, 0), base_col)
+    place_ph_model("LabPowerR", "utility_box_01", (3.5, 6.72, 2.95), 1.24, (0, 0, 0), base_col)
     place_ph_model("LabCrateL", "plastic_crate_02", (-6.8, 5.7, 0.0), 0.78, (0, 0, 15), base_col)
     place_ph_model("LabCrateR", "plastic_crate_02", (6.8, 5.7, 0.0), 0.78, (0, 0, -22), base_col)
 
@@ -1102,16 +1152,19 @@ def build_neon():
     add_box("FG_BottomChuteLip", (26.0, 0.85, 0.45), (0.0, fg_bot_y, fg_bot_z - 0.18), mat_rack, fg_col, bevel=0.05)
     add_box("FG_BottomChromeTrim", (25.0, 0.30, 0.14), (0.0, fg_bot_y + 0.30, fg_bot_z + 0.02), mat_chrome, fg_col, bevel=0.02)
 
-    add_area_light(scene, "NeonKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 620.0, 4.4, (0.58, 0.88, 1.0))
-    add_area_light(scene, "NeonKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 620.0, 4.4, (0.96, 0.62, 1.0))
-    add_area_light(scene, "NeonFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 240.0, 5.5, (0.72, 0.80, 1.0))
+    # Synthwave lab mist + tight cyan/magenta gridded softboxes + cyber-grid gobo
+    pk.add_volumetric_haze_box(scene, "NeonLabMist", (0.0, 5.2, 3.6), (26.0, 8.0, 7.5), density=0.0045, color=(0.68, 0.46, 1.0, 1.0), anisotropy=0.58, collection=vol_col)
+    pk.add_shaped_area_light(scene, "NeonKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 680.0, 4.0, color=(0.52, 0.88, 1.0), spread_deg=56.0)
+    pk.add_shaped_area_light(scene, "NeonKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 680.0, 4.0, color=(0.98, 0.52, 1.0), spread_deg=56.0)
+    pk.add_shaped_area_light(scene, "NeonFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 220.0, 5.2, color=(0.72, 0.80, 1.0), spread_deg=80.0)
+    pk.add_gobo_spot(scene, "NeonCyberGobo", (0.0, 2.0, 9.6), (0.0, 3.5, 1.0), 460.0, spot_deg=66.0, color=(0.24, 0.90, 1.0), gobo_type="WAVE", gobo_scale=7.5, gobo_min=0.20)
 
-    configure_and_render(scene, base_col, mid_col, fg_col, "neon_arena.blend", "arena_neon_base.png", "arena_neon_mid.png", "arena_neon_fg.png")
+    configure_and_render(scene, base_col, mid_col, fg_col, "neon_arena.blend", "arena_neon_base.png", "arena_neon_mid.png", "arena_neon_fg.png", glare_threshold=1.15, glare_strength=0.40, glare_size=0.74)
     print("NEON_ARENA_COMPLETE")
 
 
 # =========================================================================
-# 5. BIO-DOME NURSERY (`greenhouse`) — Real Botanical Plants, Mossy Brick, Copper
+# 5. BIO-DOME NURSERY (`greenhouse`) — AmbientCG Moss/Brick/Cedar, Condensation Glass, Dappled Leaf-Canopy Gobo
 # =========================================================================
 def build_greenhouse():
     clear_scene()
@@ -1119,25 +1172,28 @@ def build_greenhouse():
     scene = bpy.context.scene
     enable_optix_gpu(scene)
     base_col, mid_col, fg_col = make_cols(scene, with_mid=True)
+    vol_col = bpy.data.collections.get("ArenaVolumetrics")
     cam_obj, fg_top_y, fg_top_z, fg_bot_y, fg_bot_z = setup_base_camera(scene)
-    setup_hdri_world(scene, "clarens_night_02", strength=0.38, rot_z_deg=15.0, color_tint=(0.30, 0.56, 0.66))
+    setup_hdri_world(scene, "clarens_night_02", strength=0.44, rot_z_deg=15.0, color_tint=(0.30, 0.60, 0.72))
 
-    mat_floor = make_ph_pbr("BioSlateFloor", "castle_brick_07", scale=(0.32, 0.32, 0.32), tint=(0.24, 0.32, 0.28, 1.0), tint_fac=0.76, rough_mul=0.58, coat=0.45, bump_strength=0.36)
-    mat_moss_wall = make_ph_pbr("BioMossBrick", "brick_moss_001", scale=(0.40, 0.40, 0.40), tint=(0.56, 0.72, 0.58, 1.0), tint_fac=0.45, rough_mul=1.05, bump_strength=0.48)
-    mat_cedar = make_ph_pbr("BioCedarWood", "brown_planks_07", scale=(0.45, 0.45, 0.45), tint=(0.62, 0.44, 0.28, 1.0), tint_fac=0.58, rough_mul=0.92)
-    mat_anthracite = make_ph_pbr("BioIron", "metal_grate_rusty", scale=(0.65, 0.65, 0.65), tint=(0.16, 0.22, 0.20, 1.0), tint_fac=0.86, metallic=0.86, rough_mul=0.62)
-    mat_copper = make_ph_pbr("BioCopper", "metal_plate_02", scale=(0.55, 0.55, 0.55), tint=(0.90, 0.48, 0.22, 1.0), tint_fac=0.90, metallic=0.94, rough_mul=0.42, bump_strength=0.16)
-    mat_glass = make_principled("BioGlassDome", (0.12, 0.28, 0.34, 1.0), roughness=0.06, transmission_weight=0.78, coat_weight=0.80)
-    mat_belt = make_ph_pbr("GardenBelt", "concrete_floor_worn_001", scale=(0.85, 0.85, 0.85), tint=(0.08, 0.11, 0.09, 1.0), tint_fac=0.90, rough_mul=1.05, bump_strength=0.32)
+    mat_floor = pk.make_ambientcg_pbr("BioSlateFloor", "Bricks075A", scale=(0.32, 0.32, 0.32), tint=(0.16, 0.22, 0.18, 1.0), tint_fac=0.82, rough_mul=0.52, coat=0.45, coat_roughness=0.10, bump_strength=0.48)
+    mat_moss_wall = pk.make_ambientcg_pbr("BioMossBrick", "Moss002", scale=(0.45, 0.45, 0.45), tint=(0.56, 0.74, 0.56, 1.0), tint_fac=0.48, rough_mul=1.05, bump_strength=0.62)
+    mat_cedar = pk.make_ambientcg_pbr("BioCedarWood", "Wood066", scale=(0.45, 0.45, 0.45), tint=(0.64, 0.44, 0.28, 1.0), tint_fac=0.56, rough_mul=0.92, bump_strength=0.50)
+    mat_anthracite = pk.make_ambientcg_pbr("BioIron", "Metal046B", scale=(0.65, 0.65, 0.65), tint=(0.16, 0.22, 0.20, 1.0), tint_fac=0.84, metallic=0.86, rough_mul=0.60, bump_strength=0.38)
+    mat_copper = pk.make_ambientcg_pbr("BioCopper", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.90, 0.48, 0.22, 1.0), tint_fac=0.88, metallic=0.94, rough_mul=0.40, bump_strength=0.22)
+    mat_glass = pk.make_frosted_glass_mat("BioGlassDome", tint=(0.12, 0.28, 0.34, 1.0), frost_scale=7.5)
+    mat_belt = pk.make_conveyor_rubber_mat("GardenBelt", tint=(0.07, 0.11, 0.09, 1.0))
     mat_grow_amber = make_principled("GrowLampAmber", (1.0, 0.74, 0.30, 1.0), emission_color=(1.0, 0.72, 0.28, 1.0), emission_strength=4.8)
-    mat_hydro_mint = make_principled("HydroMintGlow", (0.18, 0.94, 0.58, 1.0), emission_color=(0.18, 0.94, 0.58, 1.0), emission_strength=3.0)
+    mat_hydro_mint = make_principled("HydroMintGlow", (0.18, 0.94, 0.58, 1.0), emission_color=(0.18, 0.94, 0.58, 1.0), emission_strength=3.6)
     mat_bio_sign = make_image_decal_mat("BioBaySign", os.path.join(TEX_DIR, "greenhouse_bay_sign.png"), emission_strength=0.18, roughness=0.58)
 
     add_box("BioFloor", (32.0, 24.0, 0.4), (0.0, 2.0, -0.2), mat_floor, base_col, bevel=0.0)
     add_box("FloorCopperTrim", (26.0, 0.20, 0.02), (0.0, 4.8, 0.01), mat_copper, base_col, bevel=0.0)
 
-    # Conservatory glass panes opening to twilight HDRI + mossy brick wainscot
+    # Condensation conservatory glass panes + exterior botanical silhouettes strictly behind glass (y=11.6) catching twilight rim!
     add_box("GlassWallBack", (32.0, 0.08, 9.5), (0.0, 7.6, 6.2), mat_glass, base_col, bevel=0.0)
+    for b_idx, bx_ext in enumerate((-8.0, -4.4, -1.0, 2.2, 5.4, 8.4)):
+        place_ph_model(f"ExteriorCanopy_{b_idx}", "potted_plant_04" if b_idx % 2 == 0 else "potted_plant_02", (bx_ext, 11.4, 2.2), 2.4, (0, 0, b_idx * 52), base_col)
     add_box("LowerMossWall", (32.0, 0.8, 2.6), (0.0, 7.5, 1.3), mat_moss_wall, base_col, bevel=0.04)
     add_box("SideWallL", (0.8, 22.0, 11.0), (-11.8, 0.5, 5.2), mat_anthracite, base_col, bevel=0.05, rot=(0, 0, math.radians(-8)))
     add_box("SideWallR", (0.8, 22.0, 11.0), (11.8, 0.5, 5.2), mat_anthracite, base_col, bevel=0.05, rot=(0, 0, math.radians(8)))
@@ -1149,15 +1205,19 @@ def build_greenhouse():
 
     build_uv_banner(scene, cam_obj, "BioSign", 0.32, 0.68, 0.068, 0.142, 22.0, mat_copper, mat_bio_sign, base_col)
 
-    # REAL PolyHaven photogrammetry lush potted plants & ferns inside cedar/copper planters!
+    # REAL PolyHaven photogrammetry lush potted plants & ferns + mounted commercial hydro grow-light fixtures!
     plant_models = ["potted_plant_01", "potted_plant_02", "potted_plant_04", "fern_02"]
     tube_xs = [-7.8, -4.1, 4.1, 7.8]
     for idx, px in enumerate([-7.2, -2.4, 2.4, 7.2]):
         add_box(f"PlanterTrough_{px}", (3.3, 1.25, 1.05), (px, 6.2, 0.52), mat_cedar, base_col, bevel=0.04)
         add_box(f"PlanterCopperRim_{px}", (3.4, 1.32, 0.12), (px, 6.2, 1.06), mat_copper, base_col, bevel=0.02)
         tx = tube_xs[idx]
-        add_cyl(f"HydroTube_{px}", 0.13, 3.2, (tx, 6.55, 2.9), (0, 0, 0), mat_hydro_mint, base_col, segments=20, bevel=0.01)
-        add_point_light(scene, f"HydroPt_{px}", (tx, 5.8, 2.8), 110.0, (0.28, 0.96, 0.62))
+        add_cyl(f"HydroTube_{px}", 0.12, 3.1, (tx, 6.55, 2.9), (0, 0, 0), mat_hydro_mint, base_col, segments=20, bevel=0.01)
+        # Commercial fixture end-caps & wall mounting struts so tubes never float bare!
+        for cap_z in (1.32, 4.48):
+            add_cyl(f"HydroCap_{px}_{cap_z}", 0.17, 0.18, (tx, 6.55, cap_z), (0, 0, 0), mat_anthracite, base_col, segments=16, bevel=0.015)
+            add_box(f"HydroBracket_{px}_{cap_z}", (0.14, 0.92, 0.12), (tx, 7.00, cap_z), mat_copper, base_col, bevel=0.01)
+        add_point_light(scene, f"HydroPt_{px}", (tx, 5.8, 2.8), 115.0, (0.28, 0.96, 0.62))
         for j, ox in enumerate((-0.95, 0.0, 0.95)):
             m_id = plant_models[(idx * 3 + j) % len(plant_models)]
             h_p = 2.05 if m_id != "fern_02" else 1.50
@@ -1166,7 +1226,6 @@ def build_greenhouse():
     # Exact calibrated Bio-Dome tracks: Lane 0 flat (v=0.75, d=17.8) + Mid Ivy Pergola [0.28, 0.52] + Sloped Sun-Terrace Ramp (v=0.48->0.66, d=15.8)
     build_sloped_conveyor(scene, cam_obj, "BioLowTrack", 0.75, 0.75, 17.8, mat_copper, mat_belt, mat_hydro_mint, mat_anthracite, mat_grow_amber, base_col)
     pcx, pcy, pcz, pspan = build_tunnel_hood_at_depth(scene, cam_obj, "BioIvyPergola", 0.28, 0.52, 0.75, 17.8, mat_moss_wall, mat_copper, mat_hydro_mint, mid_col, mat_roof=mat_cedar)
-    # Lush ferns crowning the rear edge of the Ivy Pergola roof cleanly behind the sloped terrace ramp!
     for fi, fx_off in enumerate((-0.34, 0.0, 0.34)):
         place_ph_model(f"PergolaFern_{fi}", "fern_02", (pcx + fx_off * pspan, pcy + 0.45, pcz - 0.04), 0.72, (0, 0, fi * 70), mid_col)
 
@@ -1181,16 +1240,19 @@ def build_greenhouse():
     add_box("FG_BottomChuteLip", (26.0, 0.85, 0.45), (0.0, fg_bot_y, fg_bot_z - 0.18), mat_anthracite, fg_col, bevel=0.05)
     add_box("FG_BottomMintTrim", (25.0, 0.30, 0.14), (0.0, fg_bot_y + 0.30, fg_bot_z + 0.02), mat_hydro_mint, fg_col, bevel=0.02)
 
-    add_area_light(scene, "BioKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 700.0, 4.4, (1.0, 0.90, 0.74))
-    add_area_light(scene, "BioKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 680.0, 4.4, (0.76, 1.0, 0.84))
-    add_area_light(scene, "BioFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 260.0, 5.5, (0.76, 0.90, 0.94))
+    # Humid conservatory mist + Light Painter dappled leaf-canopy NOISE gobo!
+    pk.add_volumetric_haze_box(scene, "BioHumidMist", (0.0, 5.6, 3.8), (26.0, 8.5, 7.5), density=0.0046, color=(0.76, 0.96, 0.86, 1.0), anisotropy=0.60, collection=vol_col)
+    pk.add_shaped_area_light(scene, "BioKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 740.0, 4.0, temperature=4200.0, spread_deg=62.0)
+    pk.add_shaped_area_light(scene, "BioKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 680.0, 4.0, color=(0.74, 1.0, 0.84), spread_deg=62.0)
+    pk.add_shaped_area_light(scene, "BioFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 230.0, 5.2, temperature=6800.0, spread_deg=82.0)
+    pk.add_gobo_spot(scene, "BioCanopyGobo", (0.0, 1.2, 9.6), (0.0, 4.8, 1.2), 720.0, spot_deg=70.0, temperature=4600.0, gobo_type="NOISE", gobo_scale=4.8, gobo_min=0.18)
 
-    configure_and_render(scene, base_col, mid_col, fg_col, "greenhouse_arena.blend", "arena_greenhouse_base.png", "arena_greenhouse_mid.png", "arena_greenhouse_fg.png")
+    configure_and_render(scene, base_col, mid_col, fg_col, "greenhouse_arena.blend", "arena_greenhouse_base.png", "arena_greenhouse_mid.png", "arena_greenhouse_fg.png", glare_threshold=1.25, glare_strength=0.30)
     print("GREENHOUSE_ARENA_COMPLETE")
 
 
 # =========================================================================
-# 6. ORBITAL CARGO DECK (`orbital`) — Brushed Aerospace Titanium & X-Crossing Mag-Bridges
+# 6. ORBITAL CARGO DECK (`orbital`) — AmbientCG Aerospace Plates, Atmospheric Exoplanet & Pinpoint Stars
 # =========================================================================
 def build_orbital():
     clear_scene()
@@ -1198,29 +1260,32 @@ def build_orbital():
     scene = bpy.context.scene
     enable_optix_gpu(scene)
     base_col, mid_col, fg_col = make_cols(scene, with_mid=True)
+    vol_col = bpy.data.collections.get("ArenaVolumetrics")
     cam_obj, fg_top_y, fg_top_z, fg_bot_y, fg_bot_z = setup_base_camera(scene)
-    setup_hdri_world(scene, "moon_lab", strength=0.22, rot_z_deg=55.0, color_tint=(0.24, 0.42, 0.72))
+    setup_hdri_world(scene, "moon_lab", strength=0.24, rot_z_deg=55.0, color_tint=(0.24, 0.44, 0.78))
 
-    mat_hull = make_ph_pbr("OrbitalHull", "blue_metal_plate", scale=(0.45, 0.45, 0.45), tint=(0.18, 0.24, 0.36, 1.0), tint_fac=0.82, metallic=0.84, rough_mul=0.52, coat=0.28)
-    mat_dark_hull = make_ph_pbr("OrbitalDark", "metal_grate_rusty", scale=(0.72, 0.72, 0.72), tint=(0.12, 0.16, 0.24, 1.0), tint_fac=0.92, metallic=0.88, rough_mul=0.56, bump_strength=0.30)
-    mat_titanium = make_ph_pbr("OrbitalTitanium", "metal_plate_02", scale=(0.55, 0.55, 0.55), tint=(0.64, 0.72, 0.84, 1.0), tint_fac=0.40, metallic=0.94, rough_mul=0.40, bump_strength=0.16)
-    mat_deck = make_ph_pbr("OrbitalDeck", "concrete_tiles_02", scale=(0.30, 0.30, 0.30), tint=(0.12, 0.16, 0.24, 1.0), tint_fac=0.86, rough_mul=0.36, coat=0.68, coat_roughness=0.04, bump_strength=0.20)
-    mat_belt = make_ph_pbr("MagBelt", "concrete_floor_worn_001", scale=(0.85, 0.85, 0.85), tint=(0.06, 0.08, 0.13, 1.0), tint_fac=0.92, rough_mul=0.92, bump_strength=0.28)
-    mat_space = make_principled("DeepSpace", (0.004, 0.008, 0.020, 1.0), roughness=0.92)
-    mat_planet = make_principled("TealPlanet", (0.08, 0.42, 0.62, 1.0), roughness=0.58, emission_color=(0.05, 0.32, 0.50, 1.0), emission_strength=0.46)
-    mat_star = make_principled("StarBead", (0.94, 0.97, 1.0, 1.0), emission_color=(0.94, 0.97, 1.0, 1.0), emission_strength=5.8)
-    mat_plasma_cyan = make_principled("PlasmaCyan", (0.08, 0.90, 1.0, 1.0), emission_color=(0.08, 0.90, 1.0, 1.0), emission_strength=4.0)
-    mat_amber = make_principled("AirlockAmber", (1.0, 0.66, 0.14, 1.0), emission_color=(1.0, 0.66, 0.14, 1.0), emission_strength=3.6)
+    mat_hull = pk.make_ambientcg_pbr("OrbitalHull", "MetalPlates006", scale=(0.45, 0.45, 0.45), tint=(0.18, 0.24, 0.36, 1.0), tint_fac=0.80, metallic=0.84, rough_mul=0.52, coat=0.28, bump_strength=0.44)
+    mat_dark_hull = pk.make_ambientcg_pbr("OrbitalDark", "DiamondPlate008C", scale=(0.72, 0.72, 0.72), tint=(0.12, 0.16, 0.24, 1.0), tint_fac=0.90, metallic=0.88, rough_mul=0.56, bump_strength=0.46)
+    mat_titanium = pk.make_ambientcg_pbr("OrbitalTitanium", "Metal049A", scale=(0.55, 0.55, 0.55), tint=(0.66, 0.74, 0.86, 1.0), tint_fac=0.38, metallic=0.94, rough_mul=0.40, bump_strength=0.22)
+    mat_deck = pk.make_ambientcg_pbr("OrbitalDeck", "Asphalt026C", scale=(0.32, 0.32, 0.32), tint=(0.12, 0.16, 0.24, 1.0), tint_fac=0.84, rough_mul=0.40, coat=0.62, coat_roughness=0.06, bump_strength=0.30)
+    mat_belt = pk.make_conveyor_rubber_mat("MagBelt", tint=(0.06, 0.08, 0.13, 1.0))
+    mat_space = make_principled("DeepSpace", (0.003, 0.007, 0.018, 1.0), roughness=0.96)
+    # Real atmospheric planet with continents, clouds, shadow terminator & Rayleigh limb glow (zero indoor reflection!)
+    mat_planet = pk.make_exoplanet_mat("TealPlanet", ocean_col=(0.012, 0.10, 0.24, 1.0), land_col=(0.05, 0.28, 0.34, 1.0), atmo_col=(0.14, 0.82, 1.0, 1.0), sun_dir=(-0.64, -0.35, 0.68))
+    mat_star_cool = make_principled("StarBeadCool", (0.90, 0.96, 1.0, 1.0), emission_color=(0.90, 0.96, 1.0, 1.0), emission_strength=6.5)
+    mat_star_warm = make_principled("StarBeadWarm", (1.0, 0.88, 0.70, 1.0), emission_color=(1.0, 0.88, 0.70, 1.0), emission_strength=5.8)
+    mat_plasma_cyan = make_principled("PlasmaCyan", (0.08, 0.90, 1.0, 1.0), emission_color=(0.08, 0.90, 1.0, 1.0), emission_strength=4.2)
+    mat_amber = make_principled("AirlockAmber", (1.0, 0.66, 0.14, 1.0), emission_color=(1.0, 0.66, 0.14, 1.0), emission_strength=4.0)
     mat_orb_sign = make_image_decal_mat("OrbitalBaySign", os.path.join(TEX_DIR, "orbital_bay_sign.png"), emission_strength=0.35, roughness=0.66)
 
     add_box("OrbitalDeck", (32.0, 24.0, 0.4), (0.0, 2.0, -0.2), mat_deck, base_col, bevel=0.0)
     add_box("DeckMagStripe", (26.0, 0.18, 0.02), (0.0, 1.4, 0.01), mat_plasma_cyan, base_col, bevel=0.0)
 
     add_box("StarVoid", (54.0, 0.5, 24.0), (0.0, 20.0, 5.2), mat_space, base_col, bevel=0.0)
-    add_sphere("PlanetLimb", 5.8, (4.8, 17.2, 0.2), (1.0, 1.0, 1.0), mat_planet, base_col, segments=48, rings=32)
+    add_sphere("PlanetLimb", 5.8, (4.8, 17.2, 0.2), (1.0, 1.0, 1.0), mat_planet, base_col, segments=64, rings=40)
     rng = random.Random(42)
-    for si in range(56):
-        add_sphere(f"Star_{si}", rng.uniform(0.026, 0.058), (rng.uniform(-11.5, 11.5), 17.5, rng.uniform(1.6, 6.4)), (1, 1, 1), mat_star, base_col, segments=10, rings=8)
+    for si in range(120):
+        add_sphere(f"Star_{si}", rng.uniform(0.012, 0.028), (rng.uniform(-11.5, 11.5), 17.8, rng.uniform(1.6, 6.6)), (1, 1, 1), mat_star_cool if si % 3 != 0 else mat_star_warm, base_col, segments=8, rings=6)
 
     add_box("LowerBulkhead", (32.0, 0.7, 2.2), (0.0, 7.5, 1.1), mat_hull, base_col, bevel=0.05)
     add_box("UpperHeader", (32.0, 0.7, 2.6), (0.0, 7.5, 8.2), mat_hull, base_col, bevel=0.05)
@@ -1254,22 +1319,25 @@ def build_orbital():
         add_cyl(f"AirlockCollar_{tag}", 0.96, 0.18, (hp.x, hp.y, hp.z - 0.08), (0, 0, 0), mat_titanium, base_col, segments=8, bevel=0.03)
         add_torus(f"AirlockBeacon_{tag}", 0.74, 0.065, (hp.x, hp.y, hp.z + 0.04), (0, 0, 0), mat_amber if tag == "L" else mat_plasma_cyan, base_col, major_seg=32)
         add_cyl(f"AirlockPad_{tag}", 0.60, 0.08, (hp.x, hp.y, hp.z + 0.02), (0, 0, 0), mat_plasma_cyan, base_col, segments=16, bevel=0.01)
-        add_point_light(scene, f"AirlockPt_{tag}", (hp.x, hp.y, hp.z + 0.5), 140.0, (1.0, 0.66, 0.18) if tag == "L" else (0.14, 0.90, 1.0))
+        add_point_light(scene, f"AirlockPt_{tag}", (hp.x, hp.y, hp.z + 0.5), 155.0, (1.0, 0.66, 0.18) if tag == "L" else (0.14, 0.90, 1.0))
 
     for lx in [-5.8, 0.0, 5.8]:
         add_box(f"BayLampHousing_{lx}", (3.4, 0.65, 0.26), (lx, 2.8, 6.9), mat_dark_hull, base_col, bevel=0.03)
-        add_box(f"BayLampTube_{lx}", (3.1, 0.34, 0.10), (lx, 2.8, 6.76), mat_star, base_col, bevel=0.01)
+        add_box(f"BayLampTube_{lx}", (3.1, 0.34, 0.10), (lx, 2.8, 6.76), mat_star_cool, base_col, bevel=0.01)
 
     add_box("FG_TopGantry", (26.0, 0.75, 0.65), (0.0, fg_top_y, fg_top_z + 0.16), mat_dark_hull, fg_col, bevel=0.05)
     add_box("FG_TopPlasmaTrim", (24.0, 0.20, 0.12), (0.0, fg_top_y - 0.35, fg_top_z - 0.14), mat_plasma_cyan, fg_col, bevel=0.02)
     add_box("FG_BottomChuteLip", (26.0, 0.85, 0.45), (0.0, fg_bot_y, fg_bot_z - 0.18), mat_dark_hull, fg_col, bevel=0.05)
     add_box("FG_BottomTiTrim", (25.0, 0.30, 0.14), (0.0, fg_bot_y + 0.30, fg_bot_z + 0.02), mat_titanium, fg_col, bevel=0.02)
 
-    add_area_light(scene, "OrbitalKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 680.0, 4.4, (0.78, 0.92, 1.0))
-    add_area_light(scene, "OrbitalKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 680.0, 4.4, (0.82, 0.94, 1.0))
-    add_area_light(scene, "OrbitalFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 260.0, 5.5, (0.68, 0.84, 1.0))
+    # Subtle pressurized airlock mist + aerospace gridded softboxes + rib gobo
+    pk.add_volumetric_haze_box(scene, "OrbitalDeckHaze", (0.0, 5.2, 3.6), (26.0, 7.5, 7.2), density=0.0032, color=(0.64, 0.86, 1.0, 1.0), collection=vol_col)
+    pk.add_shaped_area_light(scene, "OrbitalKeyL", (-5.5, 1.5, 8.2), (-4.0, 2.2, 1.2), 740.0, 4.0, temperature=7600.0, spread_deg=58.0)
+    pk.add_shaped_area_light(scene, "OrbitalKeyR", (5.5, 1.5, 8.2), (4.0, 2.2, 1.2), 740.0, 4.0, temperature=7200.0, spread_deg=58.0)
+    pk.add_shaped_area_light(scene, "OrbitalFrontFill", (0.0, -10.5, 5.5), (0.0, 2.5, 2.2), 230.0, 5.2, temperature=6800.0, spread_deg=80.0)
+    pk.add_gobo_spot(scene, "OrbitalTrussGobo", (0.0, 2.0, 9.6), (0.0, 3.8, 1.0), 480.0, spot_deg=66.0, temperature=7800.0, gobo_type="WAVE", gobo_scale=6.4, gobo_min=0.24)
 
-    configure_and_render(scene, base_col, mid_col, fg_col, "orbital_arena.blend", "arena_orbital_base.png", "arena_orbital_mid.png", "arena_orbital_fg.png")
+    configure_and_render(scene, base_col, mid_col, fg_col, "orbital_arena.blend", "arena_orbital_base.png", "arena_orbital_mid.png", "arena_orbital_fg.png", glare_threshold=1.20, glare_strength=0.34)
     print("ORBITAL_ARENA_COMPLETE")
 
 
